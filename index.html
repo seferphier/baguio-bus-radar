@@ -552,13 +552,13 @@ input:focus-visible {
   background-color: var(--surface);
   border: 1px solid var(--border);
   border-radius: var(--radius-lg);
-  padding: 14px 16px;
+  padding: 13px 15px;
   box-shadow: var(--shadow-sm);
   cursor: pointer;
   transition: border-color 0.15s ease, box-shadow 0.15s ease, transform 0.12s ease;
   display: flex;
   flex-direction: column;
-  gap: 11px;
+  gap: 9px;
 }
 
 .route-card:hover {
@@ -573,14 +573,14 @@ input:focus-visible {
 
 .route-card-top {
   display: flex;
-  align-items: flex-start;
+  align-items: center;
   justify-content: space-between;
   gap: 12px;
 }
 
 .route-identity {
   display: flex;
-  align-items: flex-start;
+  align-items: center;
   gap: 12px;
   min-width: 0;
 }
@@ -683,12 +683,12 @@ input:focus-visible {
   display: inline-flex;
   align-items: center;
   font-size: 12px;
-  font-weight: 600;
-  padding: 2px 8px;
-  border-radius: 999px;
+  font-weight: 500;
+  padding: 0;
+  border-radius: 0;
   white-space: nowrap;
-  border: 1px solid var(--border);
-  background-color: var(--surface-subtle);
+  border: none;
+  background-color: transparent;
   color: var(--text-muted);
 }
 
@@ -696,29 +696,26 @@ input:focus-visible {
   display: none;
 }
 
-.freshness-pill.fresh {
-  background-color: var(--status-live-bg);
-  color: var(--status-live);
-  border-color: hsla(160, 84%, 39%, 0.3);
+.freshness-pill.fresh,
+.freshness-pill.none,
+.freshness-pill.pending {
+  background-color: transparent;
+  color: var(--text-muted);
+  border: none;
 }
 
 .freshness-pill.aging,
 .freshness-pill.stale,
 .freshness-pill.sim {
-  background-color: var(--status-warn-bg);
+  background-color: transparent;
   color: var(--status-warn);
-  border-color: hsla(32, 95%, 44%, 0.3);
-}
-
-.freshness-pill.none,
-.freshness-pill.pending {
-  color: var(--text-muted);
+  border: none;
 }
 
 .freshness-pill.error {
-  background-color: var(--status-err-bg);
+  background-color: transparent;
   color: var(--status-err);
-  border-color: hsla(0, 72%, 51%, 0.32);
+  border: none;
 }
 
 .detail-sub-row {
@@ -886,14 +883,14 @@ input:focus-visible {
   display: flex;
   align-items: flex-start;
   gap: 8px;
-  font-size: 13px;
-  font-weight: 600;
-  line-height: 1.35;
+  font-size: 14px;
+  font-weight: 700;
+  line-height: 1.4;
   color: var(--text);
 }
 
 .bus-loc-item.muted {
-  font-size: 12px;
+  font-size: 13px;
   font-weight: 500;
   color: var(--text-muted);
 }
@@ -902,7 +899,7 @@ input:focus-visible {
   width: 9px;
   height: 9px;
   border-radius: 50%;
-  margin-top: 4px;
+  margin-top: 5px;
   flex-shrink: 0;
 }
 
@@ -972,6 +969,13 @@ input:focus-visible {
   gap: 6px 12px;
   font-size: 12px;
   color: var(--text-muted);
+}
+
+.route-foot-left {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
 }
 
 .route-meta-inline {
@@ -1239,7 +1243,7 @@ input:focus-visible {
   border: 1px solid var(--border);
   font-size: 12px;
   color: var(--text-muted);
-  margin-bottom: 12px;
+  margin-top: 12px;
 }
 
 /* Stop Timeline & Inline Live Bus Marker */
@@ -1261,6 +1265,51 @@ input:focus-visible {
   border-radius: var(--radius-sm);
   background-color: var(--status-live-bg);
   border: 1px solid hsla(160, 84%, 39%, 0.35);
+}
+
+.stop-bus-marker.is-top {
+  margin: 0 0 8px 0;
+}
+
+.earlier-stops-wrap {
+  margin-top: 10px;
+  padding-top: 10px;
+  border-top: 1px dashed var(--border);
+}
+
+.earlier-stops-toggle {
+  width: 100%;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 8px 10px;
+  border-radius: var(--radius-sm);
+  border: 1px solid var(--border);
+  background-color: var(--surface-subtle);
+  color: var(--text-muted);
+  font-size: 12px;
+  font-weight: 600;
+  cursor: pointer;
+  text-align: left;
+  transition: background-color 0.12s ease, color 0.12s ease;
+}
+
+.earlier-stops-toggle:hover {
+  background-color: var(--surface-hover);
+  color: var(--text);
+}
+
+.earlier-stops-toggle-meta {
+  font-size: 12px;
+  font-weight: 700;
+  color: var(--brand-text);
+  white-space: nowrap;
+}
+
+.stop-timeline-earlier {
+  margin-top: 8px;
+  opacity: 0.88;
 }
 
 .bus-marker-pill {
@@ -1573,6 +1622,7 @@ input:focus-visible {
 
   .detail-column {
     position: static;
+    order: -1;
   }
 }
 
@@ -1695,22 +1745,16 @@ input:focus-visible {
     </section>
 
     <!-- HERO MAP-FIRST LIVE RADAR -->
-    <section class="panel radar-hero-panel" aria-label="Live bus position radar map">
+    <section class="panel radar-hero-panel" aria-label="Live minibus position radar map">
       <div class="panel-header radar-header">
         <div class="radar-title-wrap">
-          <h2 id="map-panel-title" class="panel-title">Live Bus Radar · Where Every Bus Is Now</h2>
+          <h2 id="map-panel-title" class="panel-title">Live Minibus Radar · 28 · 28M · 8/8X · HR42</h2>
           <span id="map-panel-sub" class="panel-sub">Click any vehicle pin to inspect</span>
-        </div>
-        <div class="radar-map-controls">
-          <div class="segmented" role="group" aria-label="Map zoom region">
-            <button id="map-mode-island" type="button" class="seg-btn" aria-pressed="true">HK Island</button>
-            <button id="map-mode-cross" type="button" class="seg-btn" aria-pressed="false">Cross-Harbour</button>
-          </div>
         </div>
       </div>
 
       <div class="map-frame">
-        <svg id="corridor-svg" class="corridor-svg" viewBox="0 0 880 390" role="img" aria-label="Live bus positions toward Baguio Villa"></svg>
+        <svg id="corridor-svg" class="corridor-svg" viewBox="0 0 880 495" role="img" aria-label="Live minibus positions toward Baguio Villa"></svg>
       </div>
 
       <div id="map-callout" class="map-callout"></div>
@@ -1725,9 +1769,6 @@ input:focus-visible {
         <span class="legend-item"><span class="legend-swatch" style="background: var(--route-28m)"></span><span>28M</span></span>
         <span class="legend-item"><span class="legend-swatch" style="background: var(--route-8x)"></span><span>8X / 8</span></span>
         <span class="legend-item"><span class="legend-swatch" style="background: var(--route-42)"></span><span>HR42</span></span>
-        <span class="legend-item"><span class="legend-swatch" style="background: var(--route-ctb)"></span><span>971 · 47P</span></span>
-        <span class="legend-item"><span class="legend-swatch" style="background: var(--route-58a)"></span><span>58A</span></span>
-        <span class="legend-item"><span class="legend-swatch" style="background: var(--route-59)"></span><span>59</span></span>
       </div>
     </section>
 
@@ -1741,7 +1782,6 @@ input:focus-visible {
             <div class="detail-header-titles">
               <h2 id="detail-panel-title" class="panel-title">Route Details</h2>
               <div class="detail-sub-row">
-                <span id="detail-panel-fare" class="panel-sub"></span>
                 <span id="detail-freshness-badge" class="freshness-pill tabular"></span>
               </div>
             </div>
@@ -1752,8 +1792,8 @@ input:focus-visible {
             <button id="tab-patterns" type="button" class="detail-tab" role="tab" aria-selected="false">Departure Log &amp; Patterns</button>
             <button id="tab-timetable" type="button" class="detail-tab" role="tab" aria-selected="false">Timetable</button>
           </div>
-          <div id="detail-note" class="route-note-box"></div>
           <div id="detail-body"></div>
+          <div id="detail-note" class="route-note-box"></div>
         </div>
       </aside>
     </section>
@@ -2939,6 +2979,10 @@ window.BAGUIO_TRANSIT_DATA = (function () {
     ROUTES,
   };
 })();
+
+  </script>
+  <script>
+window.BAGUIO_MAP_ASSETS = {"light":"data:image/webp;base64,UklGRqofAABXRUJQVlA4IJ4fAAAQRwGdASrAAxwCPolCnEulI7IhovFJOkARCWdu+DbeIRfI8R9Z8dLDWQ73X8a++qm02fdn9H5pvznev/6/rq/WHrr9K7+f+kX+TejBp6f8g6bK+gfnHm1+jf8Hlv8AKN98/8DvMdtvun/ovDU3XXN+Knlj6O+4r9BL0pP/z1YffoMjYgE7KcUlOKSnFJTikpxSU4pKcUlOKSnFJTikpxSU4pKcUlOKSnFJTikpxSU4pKcUlOKSnFJTikpxSU4pKcUlOKSnFJTikpxSU4pKcUlOKSnFJTikpxSU4pKcUlOKSnFJTikpxSU4pKcUlOKSnFJTikpxSU4pKcUlOKSnFJTikpxSU4pKcUlOKSnFJTikpxSU4pKcUlOKJZE/e6Q0akRbeHjFjx9DIxaACDBByKSnFJTikpxSU4pKcUlNhFtzDoE4ykfsUIsqWNdQlBqVJPzHbH6yKGP+XnjILnWtLHjK5e0tKOLHxjBs631uC8MV8qVrioM91zPDMP+LnI0aRtcSXGRqZFYoP3igTspxSU4pKcUlOKRseO3Wj2hp0EjAWpMRvcUj5KMuobR9akCrEOP3uMqr/9tk4r18+dRX88txlyjiFpD6rNYVavsg/KtU3OTthg0Y6muUtizT70h7twgOHERnl3v9oyqXOynFJTikpxSUgC2juYwcveV+wGpHS7mPLnX70lFKteQnf/riS/Ii/a/ateJBv3AmMp/zZt7yR/LakmOTqHnOl47N2qDls5SdGlP0K479X07iooqGuekEc2GlJ2UZpWBrgeUpK/zAmOjntvxoNvrZkWOpYw93eunUB9L0BViGsJdJhLp19EdFamkGXjnZvxJgnqmSawHxD/Eg3iYh0IIgFK05SiztFFb/Ub5pffa3HF/l350E4lANSDs2en4fr2bFqTeYOSZHcD3ocfVNkbTf19ijom6S1C4PZXlS4v1onS4T5W5z02idJAfdGw0J+Jpl4Wm8me0GO1RL7ELfj6UGLFK3gOJqTaBFcezSaqMOVN62uptE9pZdJs6tfoT59FWhNiGynQToU/MWRsXSzvqPwUmz/rt338OEd2fsM1iz6QxuIXkB01YqDmUozy2kOLG3dnUNPaEtJHBU+B2bU7gTdRpOJ2Ahzt6PTaT/fCctw5Z/4wj0aZ5v6ADmfa4Wq8m4FctNOk5O+DhaG31ZVit0YkEoHNrLZd0zKGbqEqD8g/SWsTILpUy2THLOpTgCnmb+coysb3glBOcxO7cbqNrn8MllTuxuHGCltZ/BiRaP4dOeoYuXBPlpUlwyUKXnmA0jzzGN78uWGJexQG3N2ATLKuzzXOfCX2SxiSREWVkDEplrXO4KZ0mOvzrtgVyzLTvo1+/06J149PCOn+K1pmV4Sw9aomqtJhBjA6QphTEHJ8Awnm2pwTVRSkF6fU2hc+ioh8kCKcm0lkitEGgdloUqIp6IXla0bvS5KWdBJ2Bv5ndvKBMAgr9qL62TJ+O77r3FWG7Ly/AXh6ewCp/vkUEsIYPc2DD2JMldomcIZcdUJ4gmGSJI5sjrEHUnwX9PDwow2ZvpWrX6eYLMf7v8tmkhm64ht3YWMmid+UbMRZQypp98b2vxmamiypYwX0pl8K1f6lcMwzNIx0TnXc3V3ft0JrGF7ttRUjk/Bl/b9atEtlhlUKWnNoZJrfUGnFdDmCKpTiHv5PquDmmsTVLQ8fiZeuWCh2O0NqupLOaJ1h92IEorRD6n3cNq3t4MpOGxsRAGdUGYlIDnBXbXQdlEm1QPcKaZbKkLcmlIp4B8VQp5JFN6R7yDVNjLQ9QF+DdEMbAgatgJmqj3M9CxLM6+EdaltsPj1b9YVaEhJQPoBaq6VRT/l6XymBSniPXyB/sCwZrQ8XS4Jawv5n5B7J5KzkEmYhX0wBKuoqlTo5jJalT9SrpxLpFJULyrL5AqeDH4N6Pmgjxp7hbN+NeT2zEyEh2BaoTU92qoxpA+4RoH2yXn/3up6Vydp8j9KY58uHlg+4pzpUzhxQu7c9WjamY0gAuxYW2uEkpJY7yTLCKpkaB2ILzZtXYdc1Sx4kr8TapJAKcgxwUzA0Kl3+exXmDKOjn8zpzOGYFGGz+vMpidSfxeYuuyV4ICXSBu0Wfw9ZUua+08TT1JrBhPWW5R6OSYDz4n67YzDtUv1Tc0WeIjkWknuYTeS1LCljR7jpTvWWVFbHkYI32ocqSnG+fTpxSVbUOI5z1cbOXt06i/5qBVY09ptSjZpcg8d4UqIsqWMXtcxr+lK6H1NrSwRZktUscKTiv4qWNiYgdFlSvLsMM0SSB5SNbsP7yBBwGfZFDDtI0WP9R9bzkwlqqypKcUlOKSnw/iLOVik6AMdAB0kGoOWDhJHdRg+KjfisbEAnTlPT33i+b8TI56Ga1BSRQj3JG60PPsXrVFi0cMhwy1wgdFlSxsQCeA3oz1aQqxaVZ1YdBJpTHH7fMmnZWNinyVlSxrg5PxRSf/LswNZagbg0+RSLWOtmvqvfcdrYDVEkvkNDDdwxKiLKljYgIQ6HjvIKqRfcl6n1LTtD+cbw5dZUs7eFKiLHGtwdZnJ9YAB84qs4wEo0mI+lxLgwNdlZ/F6rkuW6JhJKj+nZTikpxSU44ZKJawJqSLA+/LftAHp2k4FJTikpxSUVfS0tJVxD1droljk8hvOndl9N550N2EAIkzMeavVDTqwpURZUsbEBTqNiGeAJLg3hVCfKiqJEnWTdrZWNiATsqAzRO7Ldeu8HjqpW0VS4omE5EmwYN1p5WqHf7iGMKVEVSiyHRsZfhYAzfX/hX5MKJ3qiY6njvClRFlSSSKdjqBz/RyNL2py/+zLjQM/wGs3k3EktyPGxhSPgTHpP0UsMX1gL9/2XfcMo6nFJb1hA1ATikpxQ6Q/rMYanYlYWfYbfQSp1hyyxALcdiATtfprYn9KlfH6XXWdzog5YGc4c5T2mG4BUY+TY8QCdlOKSjbRO9SdcFCpvnbqy3MLvsdmISeslRA6LKl28m4JHdZ8yzEomj7EHAigSaSfuO8vuKSnFJTikptAnf0b7fWeEssBJzdvXJCme716htZX87XoQIgr7KxsQCdjk1HIRwXQ6sdMwBE4csp9iT7xm7RZUsbEAnZTihdYmH97p0Ab2aR7JXcVoTb6AUBcdddQJ/KyMoWEaQKSnFJTh8L9M1Ds6D+bsHHeqNOcY5lY2Kc8d4UqIsqWNoQolybLbK7/Z1X/EDJyjFtrWO0EZTgiiEYXeRVxIILd1tosd5MP/2gKe/j2/Bzy7Fq1xuxwNsRGNEA3aLKljYgE7KcUsTZx/PPuB8u9rVN9J6LMHNXIXj5Z7dxaP8o8bZ0YT5PPJf9H+7dX7uSblkUVmkqfoGMw6FZ8IwknPIa0WVLGxAJ2U2GfnyHo30NKkei25cuItxcR2diivwsK9B44vrj8OuHmiKEWVLGCJdaExOoiypY2IBO1hefCfIYvv/GFr8wqk+SzYL8/JGwB4lyXidtjb4wt7H4p5hlJ9cokpjXPAAA/v1GJfGtio0GH8BVaixJfF8oAAAAAAKl3IEgAAAAAAAAAAAAAAAAAAAAAAAAAAAAAI3tWAJoAFDMsCJLupeqMVX9cZg9zhv4Uc6PCIseef++6+71a1zHkZktxCVpG6/g3kJLD1SOTzfdftb8/aQirPOBfN2gAABNVaDEsGmqV2ufm4znWDnE3QN/jQ/gwWWIQQ1LXXKWIcVBhzVGgolC+jui6uusqwidI9aHYrakc91UdHkxAB/NKD7+NSpzCLqel7SNb7RnvH5e1KW8SqioTyFz55MnL3A5WiLxGueIQ51Ag3iF0D1QnRii5yaWBtsSAqTtvobCvey9smqu42Gal76aSYoSWNAfCHI5M5HsIMpPvpkzkmYnKxjWB+zh32H2EiJ0Mw3zfZxiWB7MIVuqDWuSxFuIRybp87RihAbxpSR/qHiSdL8n6t1J+EtocQedRIfUxyPH1CbVjL8PnY2Yk9OqhYWCZjvuLqmSKje0ewj18uow/tKRMn0voGeipBc62R3enFNMl+RPYEXWX5uYcdfyq/dLHQXZHlZGqsVNJg3IC47H9tCygbg9gQhagTf9HZSCunxsJsWQEfgKzoAAnwycOvKIZ/Hx83rbw1GJ5jSs0IhaN4nZr4Xw7v2RRHehu98r8uqpYzcvUaELBakM3o6gP+icIXlQtTrEvfjWPjHgzAfmC5XEBzaeDN622gikWDxhepeT1bWQb/N1UQu4v58gFB/v7ubzp2X7slXIspaN0SvOWA04ewESgDCUDdTMiyqzTuraOhZrhN6oioJThOdzrTkY0A+6d4+7Viq/dqJGbbBi4FFhcihTR5B3PPbsuxJW6Io2l2kb0Ef+U5GS5CvVQTQhDS/tpc7kngUHBEo/19lU9PNv2YwEKHfvNCrGgSe8wRSGnuAPAE/3PnzwT+n6vHC+7+avf6uZ1itbN50W+mthClGr5ZjHsDzzbJsX4+F7sDI+bsUeHP6bmZL6H/Y+VrWyoEhma+2e4rUUJPH9NiwSAc9bB+Q8mTG/944hfZV9tDxIvjJWelkohDG0+/kGAAGTfBm3RAXHvrlLEOKg0BAiIsxPpaJE6vgoOASLAIQee9Rot55Xb1MUmDQ0MmjFjCwLvnCdMVp2I05Z+M+cCvvyL+Y8aUBgohWrgtc9YwqhuUJG3Q4gIRr1yVNL/fg4h3osiocwsroSdu3UzKWeOAEngNMSqWQp+p6zWIVn+QNSZ6QXSlmq/41ab62l3wr0h7MQUgIHJX3s7ZAbCivyYmg8ywIzuzPcftdk6iEfgTIHTtvCFcuUgljrYaZ/QkNTvb3dUdo6gMAM67MoIyt6IjMwZlG4+hHbQjuISipPt5HFoGiaaXc8HdgVyVYwPHctB6XlRFkPNQmsEFq/t/BCZ1Ap/RrC4vNy94eQ0NGY4+tgsFUj40MmnuVy4K2R/lSEzDkRRUYhWLg30+9qaRwqipXMPfWnwLP+WjPaoHvxFIvwrK1cNTZWPfNmnljzSuaJv7Au+GQEE98rLso4ugm4Knxo0Sb39Vs+P5BWqVtwr60wICNaXtyOiBEcrAPqzf+/fj/IHB8DSZSfDZGzUYaBteLnG5bTbyFQA3jxUOti8OHIzq6x15lzeWnTxtLixb6nkbGtalYyF/COr+fjkCRTpDft2V+m97ScWVCVvqc1w7u15j5GEvYbOdo2korF8ZuXOKgiufj/kPu8niKXJ9W4XQl1spNMYrtcXZYp1OahPpqwv/FHsAYFt0XLbbOHqUl4+wkHJZIetB7/3Ue/xO6gEYkrzJ5cUfR9V0hWp0dtS0OrhZdCHTHaEHIosG40mU5rHMOX7c4/0U38g+jx4UOehrP9n8dPQfczNYcGOHeYf0Mx4ftOtrGNJlYnTL6VSkFEiiDm00aqHi2hh3QN3Fk5zemnHZTjisGS4mdPGufI2aBMSU1Sl0cJzrF0oEtIWWT5tF6Szv3G9PoLU+QlvzPxIolOHZ/Ik2Dq9m2O2Cct4O+JtNCuvyMMFfsyhqWgNfDGX4piOzVIVttt2o9muRBZMB6P1NkYZIMj2hL3pA7cK7Z+LR6nVOVvugYm00UFi7PEI4RHed8bVwffINtX2UtalelZYpvIEHlLQ3qaPr4YZ3cwz2If9WL2l/1qO0TagNmCD8ZeGyPpULp/L5VelK4AEXrxOxwNuF41Nq4YAmfCV4QzTHAalC4WqQ6/ly2hQGfVpFIvZtnFZI33tL1Rj1EPhJXeM9I/C1EPLDywzyNoc3+T/zE+5SDXgtEhjOk0FDvyKVrKmctG9AU925o6rzT3rntD/WFyaiob7AM6Ae5gYnCdtdQtusIjLdtuL9wHzZruqClWQVeMRKv27JK0nJuzhxZmNoMdpqGb7LAZHkjW3uLep3K9Iy4zU+1GZQvfFDmRm3jPU+2I4Foui20DVjLXxkk1kJd3iXBQI9n+xcH/pyAEuQ7NVDsbGWWX3KLovUO72Wbc+ivfEQtU35jSLjJBNGzFknM015K5sG9EW73B8+Gm0OpJBevjGx5COtcfxOYj/pvh8zULEfwP7NnF7PSNUbvwTz2LgD4X3F5QFjWJYQggRzOvKJW4PqBOgf9xTdMGS2V28gO/9jnm5eARe11EX6Sx58qokn/jYVfjywJz+VrChGmn9dRfdbustwgfSdPBEuHU93Ee6hirm46cQ4PVeresXsUf6QmRNWmmpp5LcBSRd1/5TwWn2Krljm4BqgP/Hv9bJhThvGZsKtqjRgXqoz5cmuMMjCdGs7PjIPE9SFSUHqNByN/XugXO/jR4J3eNkMDcbYaggBsek2LQH8wwYqzeDNx+CgMMonrCfBkzjS+Ks+pDZTzyUU3wd5bB+pQuC6ne4coocimO/CQ9K2Sz8GfkkVapiASlUdKoUjod0W4n9EfrhTchtRxk0NcFqc+FvCkdy8D9r+/eYH5ixTkrCYtrw6xRKRSoH8TiRu43Xg4uxdNWZsGFf7ocYTgu7n+gkiQFvBRzJthMAqiMnq0B4M/Q2vHtMM9URCOdvb0kOpKhNBCmtVf8cwJlgsWOSoGEt5r31Vl37bHdUyt3SkrIFvnsmo+3RnFTW2Ko57hgtI9jTobQevsL8aLEBCwGhbWm0zt4kNNfYu2UVn6ggRujednCraxJFKmBUpPLkrWwt1Rv23d/lybY2x+U8kIuecWidZB4cVoddSBWatTzHg5h7Peq5OvVKy3jUYp8aD2VDyM5jUZ8XEmYRrScbgmlah9k2xtos574hV/O2CNZi65ClY2fVEYyW+FRuHMZJGP0YQ/R6EmmrShcD+rqsdJTmHh99bTpG1O7+HBj/Z7z9LF25V6DShr1wXojfSe1+9EAIkzQ2J5U2rRkyB4hfCY9LDHlJ3L46Ye/Dywo9resvdaGMNPW2Wy9xOPZGu7hN01DIgAwJ1hqAvb2UVngbCfobgXZVskzVt5YQCxfqjqhM3SlUw5SxHS8cQWW7oOoobQAFeYOn3zC4EwhxR4NlcFNYb8o6TsJeZM/X0rMPIw82+s4ZAPHkXh62QQhlbkNg8sUmc8YUzcDtWoocFFec8XH3h8bm2Zrc9parDt4xOrUKXwgyHDi+T3jEOY2k/prRCIQA4uOGNunDBSgPrHtM9snzeUvbJUBYVxEh8DTBGSlCOLqXjzpjsYaa5PVK9QG2igcluco8ArPYIV+R54DcCjLTafABL3eKXNEYH46LwrbOV42yFVH2F2spxkmKP2EBm8dGZ8fTcUATwYHd/QgGDqBJlu0GajreQtf2e2QRVlIUy0cLIvsloHLqDFyu9SrzStBY91GpQLQFCIQIbxDJcbAkC35xeVJhSToGXvrgKbUEFAn8NwNERBW51HB3DBPVpVqWxcJb67AZRB6B5Y/U/ifkKp85M/Hwp/sgUYhOTKYR04N/nifnCnPAPhAxGp+7t3LfpV2qw98lgxS3uQDBYWw5Z3TDdYGotVRUtfGZb+rMDmcci1mmG51Uxh+O+GT/xismBmOQ2AUxAZgKcgrO3PgJrfjhNlZFUFjpTcfAC3rpMrcj8wI97wFeBLMorwF9/68VEVL9WlUyHibLPZ3Vf33pTWl1HJgzvqJqYMcrH6cuICN/5ICmkxaTyUttOAM2KrsvRiuZySo2e/UE0fPZg1Rj04HXQgGQpbHJYv+qeKgbl9y7XEBSymu8K8MEtqRc6GEN5NmXOL54+NNZwDNvZKd+BuWeqtnbyr+w3d1M44Dla5QZDDA0CpPJdQJ2kaI/qEp8unkkwfjYhTwPUiRIcILA+1lYhdI4IXxJYSSfs6yPIqtt05Y+gbtR7nchFUU/sVnIYSGLAHjMlXlxHe5YjeMQ/sWK1ERB0lJdXHP8KzIWKibAqAy2BU9K0eyZCuiqHGAnzMRejc0JKeAjv8vfkVQd8Wg5L1tFgD6keD64oOkVF44TzPtW7Jza90gqzQgOODqDC/qR3kHdH2oAa3kTYDDQ7ALm/XRhPM1DrswfigMJ7C8fFo1ak43qoRmkQ7FMcJjBYtOWB9sxk/pJ4BNpMvLxIa0M1uUjprMULjpexr6cpH7VaiwdexYKBW2oI02v0Va/Zs9pxBfPUj8k553bzWVABxihywXvX0/EGmCrQ0VwN+XWv6KOPS9hqjrXQeakvtsxsUJFsE3//4h0b8ikTApjY86XBhaLyoxDxtY25lgKEzg7lhZlhGG0hTlzfRLzSd0AATKpn4vZs6IPMaQtZqAb2bxXGxMrqV0kq9czFyhzPd/IS2+6+OyJQe34a7AuUD9hg5dOPxsC+JmDEW9W3Ff47+PkUJfpGTx27jLNXnfc9P34GiazScUgjiD0m/YjNQ1FZzHNzsD36Gi3myYCbq5WSW+x6EX8Qc5Mmkn4ybTN274fvuIrGxfAgG7DSG6oc7oWxwnxWs0xUSd3kT6o9gMhTPp23DORF9QYOGZZvhglSg7tzj+MgcXcxEwb32iwKuOAjlo/azy6a+89uuTzbuXXk88OJvStxsggSV6KI7GQbJacxOSLdHD/wMzttrLEnJ1JTuNRf2muzR9wfUgHKv1Gt/daOD6scvo9XT04uFUqJLK6LL+MV9l6fdF1JfniHbDb3M+rDXHxghosPlr+bJZVlwwW6j3Yh/3LDh1EyyVXDRHu3Y5THEVNmf6pCC2AporpMwZzkwkX/0MEApdfdCAAbAF7HcTqWpJbmAD1oH/9AnZzbPEX8pAc4azw+1DB3naV8G660oQMlXoc1GcGfrI12BPG9/Pku94wzyGR5V9wAABeBG4/Yhfl32P9zr8LUSCxup3BgnNYlQ0WAo8Q5MCG6zJ66yqrrFakCeNgAN++ffOfUJ0+2MEJy5IACOTUamBjG2I1kLubPTtAc7e/NX1YWdyA8j+JT+PFkyrQRHxgALD/BBnzrjoVtvnNkGNEpsr+iB1C/RHA9qIjxfLmcH1pdiMG4labKerIO9sxQxxf5Nby4zWo4E2SYRo7elIegG3RS1FlWPBrLNoIpAsU5fak/NKfAEYMMy4fHGmQXmAOZMa1DiijRyjBdOAACDmShLeXB3MrDwJ70zlsDgjkLo/2/n26gZ7v4hcPRsE5/Ak5+VVfHb4I+NrL2NWEdamHaAMQ1U3T6C4OVEZ1ghMSDGEbMF1LqnzbZSn6nWoBBHbHoR1tKmU9+GisSBjh6LjsQPqM/+Dp2RAAAAMp267Zbir7cep4XuFuMoxZd5Zq5XhUzkVwQOw2LnAGJ8TyCHGC7eaZYBagRmY71/cAPNcMJRxw9+slJUzJILRzptuvl4+nLByh6JD3kkrCUir7d9+0FTSEdtUxjYrNYK8lhKyInP95LVyzrs34e/xstBqXZIyJCF3vTovZAABP/VEg0Sl0N9OOjbKbOO49YGRoYwN8oNgsePgAUNaAAiZ3OancrE5uf5gAACe57ZUexzRYhR1bRJCmNwYdSq5CnppdBBN0fb80Q6rl9jeg10ZNyDsp+VrvVwwLAvChmYAAuaQeruBpAkqokb3+Bf7TmV4HKXJjQ9WonXCTs74v0xFrt4bfLbtSUhgU/XyYKuA9b+HVySQEfxVsBu2K+ARA3ma2VL1+OppWRtKzGiW2hW7MtxbDsF4RXABYzcXFiPJUjrp5keenA+VautNosOxWOLNW8fn/h+gWPjsJetxLBcFn4u0Bf+n6ZkoImtVFsY8M4lWApBzXeK0dc1kQGvEoilUlbYf0hnyvRe+H9tLgIrAAFmpQvaqmInqWK8gmjHfHxjJULzCflZVc/XiAnDC2238mBYk99XPq3A+A4N0ZQLx2yrAewsxD+SHBRGnvz+CDotq65sROiP4YeERXU4rf+oqtUlR5P1kMOxvADsgqDkFreC2NSW7LJIEXWo4J45G8LNKp7H+WYYzp5DgRF7zm1yES8C0bVVeO3EEsAPNtgY2mlA2V4+48PSOVfX3n0kg0T2YELZzO5/rUjSRjY0XiBBvp73PCgASWL14iDwV7PyZn3AjATBvE7yRc1SZuGVgh5iD7/w2OlEPPJ1ffPoHii1AAFy3WAdJo/OmXJYwSzo9b2iJb3VMdGmHBVekr3HxAXBxPifUODw4G4AAJiGpPge+tM/y61jADWnNl/DvB5X27mbMrxiAP5dPjEfjO92/WlSNU/WxeD58JaefbUlgBxjOH8D9ZXVOu5Bzy6/RtHclf+uPV1O8cZwebv8qTeYEgwFTnbu+Uqj3ZwMimvigAkn9cijx+UiAI+C+uJZUTqga95lmnx3BGvHyXyu14uX9BO0J+MgHo1kmV3KniYYFHUmHuLgIKU7pSwgGfs1X9HzhhDaUhpcMCA9OCLqjTCu4YDaOEp0grPi40M+EB8gbwKbT1Wi5w5p8MaMZaugfiJRXy/pYnHwqA0DTwVS82SYOvAVKmidYwdkX+C/hdFAAAmaMcTTiEVY/O8X04NM4Luzs+JT/QpzZ5qMXRBNSY357Va7dracUhIQ+FAmpBaW18VUDXFQ1nwy8ETs0gOTqLGqUCelOteINUSOCnQeywVst2HFfos4JXV1FJhunuqYds1wzlnUKnWmMCsySOOAfJgjgKAJPEXWIjD07PJapJiPhRXUPOmEChJ3BHkO+xh9nwDyddDodOyz2V8T5/DQusJBYUB6wcz1hQTlm9VdraG1J/n9iXgOGcoBqQA+GzW1dRg7VzhlR/2tXTKgNtI8dA4IydRl17XFhlwfFgOfnPCxnTjTqx9ftN7GP+p3it5G1fUu4BIYft7xeYwpUQ/qtvGW2PCeMoQ3xWNRplOeeOb36yK6Yk4O1+JJ33kBf2rShBwE71FFeWVEG3zEaIE9AA2njV59aDjSn51gxvYeJ7gvwzRf1IAA=","dark":"data:image/webp;base64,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"};
 
   </script>
   <script>
@@ -4436,7 +4480,7 @@ window.BAGUIO_TRANSIT_DATA = (function () {
       loggedToast: (code, msg) => `${code} spotted leaving — logged (${msg})`,
       watchToast: (code, stopName, driftStr) => `${code} just started moving from ${stopName}${driftStr}!`,
       dismiss: "Dismiss",
-      mapTitle: "Live Bus Radar · Where Every Bus Is Now",
+      mapTitle: "Live Minibus Radar · 28 · 28M · 8/8X · HR42",
       mapSubCount: (m, w) => `${m} moving · ${w} waiting at terminus · Click any pin`,
       mapIsland: "HK Island",
       mapCross: "Cross-Harbour",
@@ -4532,7 +4576,7 @@ window.BAGUIO_TRANSIT_DATA = (function () {
       loggedToast: (code, msg) => `已記錄 ${code} 開出（${msg}）`,
       watchToast: (code, stopName, driftStr) => `${code} 剛剛由${stopName}開出${driftStr}！`,
       dismiss: "關閉",
-      mapTitle: "實時車輛位置雷達 · 全線巴士小巴動態",
+      mapTitle: "實時小巴位置雷達 · 28 · 28M · 8/8X · HR42",
       mapSubCount: (m, w) => `${m} 輛行駛中 · ${w} 班總站候客 · 點擊地圖圖標查看`,
       mapIsland: "港島西/南區",
       mapCross: "過海線 (971)",
@@ -4615,6 +4659,7 @@ window.BAGUIO_TRANSIT_DATA = (function () {
     selectedRouteKey: "28_in",
     mapRegion: "island", // "island" | "cross"
     detailTab: "stops", // "stops" | "patterns" | "timetable"
+    expandedEarlierStops: {}, // routeKey -> boolean
     logFilterAllRoutes: false,
     isPublicHoliday: false,
     previewDaytime: false,
@@ -5222,12 +5267,10 @@ window.BAGUIO_TRANSIT_DATA = (function () {
     return `${t.headedTo} ${destShort}${etaTail}`;
   }
 
-  function projectHeroCoord(lat, lng, mapRegion) {
-    const b = mapRegion === "cross"
-      ? { minLng: 114.114, maxLng: 114.189, minLat: 22.240, maxLat: 22.338, padX: 56, padY: 36 }
-      : { minLng: 114.115, maxLng: 114.189, minLat: 22.240, maxLat: 22.290, padX: 56, padY: 40 };
+  function projectHeroCoord(lat, lng) {
+    const b = { minLng: 114.115, maxLng: 114.194, minLat: 22.253, maxLat: 22.293, padX: 52, padY: 44 };
     const w = 880 - b.padX * 2;
-    const h = 390 - b.padY * 2;
+    const h = 495 - b.padY * 2;
     const x = b.padX + ((lng - b.minLng) / (b.maxLng - b.minLng)) * w;
     const y = b.padY + ((b.maxLat - lat) / (b.maxLat - b.minLat)) * h;
     return { x: Number(x.toFixed(1)), y: Number(y.toFixed(1)) };
@@ -5379,107 +5422,127 @@ window.BAGUIO_TRANSIT_DATA = (function () {
       : t.autoRefresh(state.countdownSec);
   }
 
-  function renderHeroRadarMap(routes, radars) {
+  function renderHeroRadarMap(routes, radars, nowMs) {
     const t = I18N[state.lang];
     const svg = document.getElementById("corridor-svg");
+    const refMs = typeof nowMs === "number" ? nowMs : getEffectiveNowMs();
     const selRoute = getRouteByKey(state.selectedRouteKey) || routes[0];
-    const mapRegion = state.mapRegion;
+
+    const filteredEstate = routes.filter((r) => r.category === "estate");
+    const mapRoutes = filteredEstate.length > 0
+      ? filteredEstate
+      : DATA.ROUTES.filter((r) => r.direction === state.direction && r.category === "estate");
+    const mapRadars = mapRoutes.map((r) => {
+      const idx = routes.indexOf(r);
+      return idx >= 0 ? radars[idx] : getRouteRadar(r, refMs);
+    });
+    const mapSelRoute = selRoute && mapRoutes.some((r) => r.key === selRoute.key) ? selRoute : null;
 
     document.getElementById("map-panel-title").textContent = t.mapTitle;
-    const isBtn = document.getElementById("map-mode-island");
-    const crBtn = document.getElementById("map-mode-cross");
-    isBtn.textContent = t.mapIsland;
-    crBtn.textContent = t.mapCross;
-    isBtn.setAttribute("aria-pressed", String(mapRegion === "island"));
-    crBtn.setAttribute("aria-pressed", String(mapRegion === "cross"));
 
     let totalMoving = 0;
     let totalWaiting = 0;
-    radars.forEach((rad) => {
+    mapRadars.forEach((rad) => {
       totalMoving += rad.vehicles.length;
       if (rad.terminusNext) totalWaiting += 1;
     });
     document.getElementById("map-panel-sub").textContent = t.mapSubCount(totalMoving, totalWaiting);
 
-    const landHtml = mapRegion === "cross"
-      ? `
-        <path d="M 310 22 L 735 22 L 735 152 L 580 154 L 480 144 L 365 102 L 310 50 Z" fill="var(--map-land)" stroke="var(--map-road)" stroke-width="1.5" />
-        <path d="M 105 224 Q 145 190 245 194 L 530 196 Q 680 202 820 214 L 820 356 L 520 350 Q 340 340 240 306 Q 150 272 105 224 Z" fill="var(--map-land)" stroke="var(--map-road)" stroke-width="1.5" />
-      `
-      : `<path d="M 85 112 Q 130 56 220 55 L 510 58 Q 670 66 832 80 L 832 354 L 625 350 Q 470 338 350 322 Q 230 290 158 218 Q 76 160 85 112 Z" fill="var(--map-land)" stroke="var(--map-road)" stroke-width="1.5" />`;
+    const isDark = state.theme === "dark"
+      ? true
+      : state.theme === "light"
+        ? false
+        : (document.documentElement.getAttribute("data-theme") === "dark" ||
+           document.documentElement.classList.contains("dark") ||
+           (window.matchMedia && window.matchMedia("(prefers-color-scheme: dark)").matches));
 
-    const landmarks = mapRegion === "cross"
-      ? [
-          { lat: 22.3322, lng: 114.1473, en: "Hoi Lai", tc: "海麗邨", anchor: "end", dx: -14, dy: 4 },
-          { lat: 22.3184, lng: 114.1696, en: "Mong Kok", tc: "旺角", anchor: "start", dx: 12, dy: 4 },
-          { lat: 22.3042, lng: 114.1598, en: "WHC Tunnel", tc: "西隧轉乘站", anchor: "end", dx: -14, dy: 6 },
-          { lat: 22.2825, lng: 114.1276, en: "Kennedy Town", tc: "堅尼地城", anchor: "end", dx: -16, dy: -12 },
-          { lat: 22.2620, lng: 114.1330, en: "Baguio Villa", tc: "碧瑤灣", anchor: "end", dx: -14, dy: 6 },
-          { lat: 22.2498, lng: 114.1572, en: "Aberdeen", tc: "香港仔 / 石排灣", anchor: "start", dx: 12, dy: 20 },
-        ]
-      : [
-          { lat: 22.2620, lng: 114.1329, en: "Baguio Villa", tc: "碧瑤灣", anchor: "end", dx: -14, dy: 6 },
-          { lat: 22.2825, lng: 114.1276, en: "Kennedy Town", tc: "堅尼地城", anchor: "end", dx: -16, dy: -14 },
-          { lat: 22.2837, lng: 114.1365, en: "HKU", tc: "香港大學", anchor: "start", dx: 10, dy: -16 },
-          { lat: 22.2837, lng: 114.1585, en: "Central", tc: "中環", anchor: "middle", dx: 0, dy: -18 },
-          { lat: 22.2777, lng: 114.1847, en: "Causeway Bay", tc: "銅鑼灣", anchor: "end", dx: 12, dy: 28 },
-          { lat: 22.2509, lng: 114.1373, en: "Wah Fu", tc: "華富", anchor: "end", dx: -12, dy: 12 },
-          { lat: 22.2477, lng: 114.1556, en: "Aberdeen", tc: "香港仔", anchor: "middle", dx: 0, dy: 30 },
-          { lat: 22.2462, lng: 114.1691, en: "Wong Chuk Hang", tc: "黃竹坑", anchor: "start", dx: 12, dy: -10 },
-        ];
+    const mapAssets = window.BAGUIO_MAP_ASSETS || {};
+    const basemapHref = isDark ? (mapAssets.dark || mapAssets.light || "") : (mapAssets.light || "");
+    const basemapHtml = basemapHref
+      ? `<image href="${basemapHref}" x="0" y="0" width="880" height="495" preserveAspectRatio="xMidYMid slice" />`
+      : "";
 
-    const routePathsHtml = routes.map((r) => {
-      const isSel = selRoute && r.key === selRoute.key;
-      const pts = r.stops.map((s) => {
-        const clampedLat = mapRegion === "island" ? Math.min(22.289, s.lat) : s.lat;
-        const p = projectHeroCoord(clampedLat, s.lng, mapRegion);
+    const defsHtml = `
+      <defs>
+        <filter id="radar-pin-shadow" x="-25%" y="-30%" width="150%" height="170%">
+          <feDropShadow dx="0" dy="2" stdDeviation="2.4" flood-color="#0f172a" flood-opacity="${isDark ? "0.48" : "0.22"}" />
+        </filter>
+      </defs>
+    `;
+
+    const landmarks = [
+      { lat: 22.2620, lng: 114.1330, en: "Baguio Villa", tc: "碧瑤灣", anchor: "end", dx: -24, dy: 4 },
+      { lat: 22.2825, lng: 114.1276, en: "Kennedy Town", tc: "堅尼地城", anchor: "end", dx: -12, dy: -10 },
+      { lat: 22.2837, lng: 114.1365, en: "HKU", tc: "香港大學", anchor: "middle", dx: 12, dy: -34 },
+      { lat: 22.2822, lng: 114.1585, en: "Central", tc: "中環", anchor: "middle", dx: 0, dy: -16 },
+      { lat: 22.2775, lng: 114.1725, en: "Wan Chai", tc: "灣仔", anchor: "middle", dx: 0, dy: -16 },
+      { lat: 22.2780, lng: 114.1847, en: "Causeway Bay", tc: "銅鑼灣", anchor: "start", dx: 6, dy: -14 },
+    ];
+
+    const unselectedPathsHtml = mapRoutes
+      .filter((r) => !mapSelRoute || r.key !== mapSelRoute.key)
+      .map((r) => {
+        const pts = r.stops.map((s) => {
+          const p = projectHeroCoord(s.lat, s.lng);
+          return `${p.x},${p.y}`;
+        });
+        return `<polyline
+          points="${pts.join(" ")}"
+          fill="none"
+          stroke="${r.accentHex}"
+          stroke-width="2.4"
+          stroke-opacity="${isDark ? 0.34 : 0.28}"
+          stroke-linecap="round"
+          stroke-linejoin="round"
+          ${r.type === "scheduled_hr42" ? 'stroke-dasharray="6 4"' : ""}
+        />`;
+      })
+      .join("");
+
+    let selectedPathHtml = "";
+    if (mapSelRoute) {
+      const selPts = mapSelRoute.stops.map((s) => {
+        const p = projectHeroCoord(s.lat, s.lng);
         return `${p.x},${p.y}`;
-      });
-      return `<polyline
-        points="${pts.join(" ")}"
-        fill="none"
-        stroke="${r.accentHex}"
-        stroke-width="${isSel ? 4.2 : 1.8}"
-        stroke-opacity="${isSel ? 0.92 : 0.25}"
-        stroke-linecap="round"
-        stroke-linejoin="round"
-        ${r.type === "scheduled_hr42" ? 'stroke-dasharray="6 4"' : ""}
-      />`;
-    }).join("");
+      }).join(" ");
+      const casingStroke = isDark ? "#0f172a" : "#ffffff";
+      selectedPathHtml = `
+        <polyline points="${selPts}" fill="none" stroke="${casingStroke}" stroke-width="7.2" stroke-opacity="0.92" stroke-linecap="round" stroke-linejoin="round" />
+        <polyline points="${selPts}" fill="none" stroke="${mapSelRoute.accentHex}" stroke-width="4.2" stroke-opacity="0.98" stroke-linecap="round" stroke-linejoin="round" ${mapSelRoute.type === "scheduled_hr42" ? 'stroke-dasharray="6 4"' : ""} />
+      `;
+    }
 
     let selectedStopsHtml = "";
-    if (selRoute) {
-      selectedStopsHtml = selRoute.stops.map((s) => {
-        const clampedLat = mapRegion === "island" ? Math.min(22.289, s.lat) : s.lat;
-        const p = projectHeroCoord(clampedLat, s.lng, mapRegion);
+    if (mapSelRoute) {
+      selectedStopsHtml = mapSelRoute.stops.map((s) => {
+        const p = projectHeroCoord(s.lat, s.lng);
         const label = state.lang === "tc" ? s.shortTc : s.shortEn;
-        return `<circle cx="${p.x}" cy="${p.y}" r="3.8" fill="var(--surface)" stroke="${selRoute.accentHex}" stroke-width="2"><title>#${s.seq} ${label}</title></circle>`;
+        return `<circle cx="${p.x}" cy="${p.y}" r="3.8" fill="${isDark ? "#0f172a" : "#ffffff"}" stroke="${mapSelRoute.accentHex}" stroke-width="2"><title>#${s.seq} ${label}</title></circle>`;
       }).join("");
     }
 
-    // Baguio destination beacon so user always anchors where Home is
-    const bagPt = projectHeroCoord(22.2620, 114.1330, mapRegion);
+    // Emerald Baguio Villa home beacon so user always anchors where Home is
+    const bagPt = projectHeroCoord(22.2620, 114.1330);
     const baguioBeaconHtml = `
       <g>
-        <circle cx="${bagPt.x}" cy="${bagPt.y}" r="14" fill="var(--route-28)" fill-opacity="0.16" />
-        <circle cx="${bagPt.x}" cy="${bagPt.y}" r="6" fill="var(--route-28)" stroke="#ffffff" stroke-width="2" />
+        <circle cx="${bagPt.x}" cy="${bagPt.y}" r="18" fill="#10b981" fill-opacity="0.18" />
+        <circle cx="${bagPt.x}" cy="${bagPt.y}" r="11" fill="#10b981" fill-opacity="0.28" />
+        <circle cx="${bagPt.x}" cy="${bagPt.y}" r="6.5" fill="#059669" stroke="#ffffff" stroke-width="2.5" filter="url(#radar-pin-shadow)" />
       </g>
     `;
 
-    // Build all live vehicle & terminus-waiting pins across visible routes
+    // Build all live vehicle & terminus-waiting pins across visible minibus routes
     const rawPins = [];
-    routes.forEach((r, idx) => {
-      const rad = radars[idx];
-      const isSel = selRoute && r.key === selRoute.key;
+    mapRoutes.forEach((r, idx) => {
+      const rad = mapRadars[idx];
+      const isSel = Boolean(mapSelRoute && r.key === mapSelRoute.key);
       const textColor = r.badgeStyle === "citybus" ? "#111827" : "#ffffff";
 
       if (rad.vehicles.length > 0) {
         rad.vehicles.forEach((v, vIdx) => {
-          const isKowloonOutside = mapRegion === "island" && v.lat > 22.290;
-          const drawLat = isKowloonOutside ? 22.288 : v.lat;
-          const pt = projectHeroCoord(drawLat, v.lng, mapRegion);
+          const pt = projectHeroCoord(v.lat, v.lng);
           const etaTag = v.etaToEndMin !== null ? `${v.etaToEndMin}m` : "";
-          const pillText = isKowloonOutside ? `${r.badgeText} ↑KLN` : etaTag ? `${r.badgeText} · ${etaTag}` : r.badgeText;
+          const pillText = etaTag ? `${r.badgeText} · ${etaTag}` : r.badgeText;
           const w = Math.max(46, pillText.length * 7.6 + 14);
           rawPins.push({
             id: `${r.key}_v_${vIdx}`,
@@ -5489,7 +5552,6 @@ window.BAGUIO_TRANSIT_DATA = (function () {
             etaTag,
             pillText,
             w,
-            isKowloonOutside,
             rawX: pt.x,
             rawY: pt.y,
             x: pt.x,
@@ -5501,8 +5563,7 @@ window.BAGUIO_TRANSIT_DATA = (function () {
         });
       } else if (rad.terminusNext && r.stops[0]) {
         const s0 = r.stops[0];
-        const drawLat = mapRegion === "island" && s0.lat > 22.290 ? 22.288 : s0.lat;
-        const pt = projectHeroCoord(drawLat, s0.lng, mapRegion);
+        const pt = projectHeroCoord(s0.lat, s0.lng);
         const etaTag = rad.terminusNext.scheduledHm;
         const pillText = etaTag ? `${r.badgeText} · ${etaTag}` : r.badgeText;
         const w = Math.max(46, pillText.length * 7.6 + 14);
@@ -5514,7 +5575,6 @@ window.BAGUIO_TRANSIT_DATA = (function () {
           etaTag,
           pillText,
           w,
-          isKowloonOutside: false,
           rawX: pt.x,
           rawY: pt.y,
           x: pt.x,
@@ -5526,13 +5586,13 @@ window.BAGUIO_TRANSIT_DATA = (function () {
       }
     });
 
-    const laidPins = spreadMapPins(rawPins, 34, { minX: 46, maxX: 834, minY: 42, maxY: 356 });
+    const laidPins = spreadMapPins(rawPins, 36, { minX: 52, maxX: 828, minY: 44, maxY: 456 });
     const pinsHtml = laidPins.map((p) => {
       const displaced = Math.hypot(p.x - p.rawX, p.y - p.rawY) > 6;
       const leader = displaced
-        ? `<line x1="${p.rawX}" y1="${p.rawY}" x2="${p.x}" y2="${p.y}" stroke="${p.accentHex}" stroke-width="1.2" stroke-opacity="0.65" /><circle cx="${p.rawX}" cy="${p.rawY}" r="3" fill="${p.accentHex}" />`
+        ? `<line x1="${p.rawX}" y1="${p.rawY}" x2="${p.x}" y2="${p.y}" stroke="${p.accentHex}" stroke-width="1.3" stroke-opacity="0.7" /><circle cx="${p.rawX}" cy="${p.rawY}" r="3" fill="${p.accentHex}" />`
         : "";
-      const pillText = p.pillText || (p.isKowloonOutside ? `${p.badge} ↑KLN` : p.etaTag ? `${p.badge} · ${p.etaTag}` : p.badge);
+      const pillText = p.pillText || (p.etaTag ? `${p.badge} · ${p.etaTag}` : p.badge);
       const width = p.w || Math.max(46, pillText.length * 7.6 + 14);
       const halfW = (width / 2).toFixed(1);
 
@@ -5540,8 +5600,8 @@ window.BAGUIO_TRANSIT_DATA = (function () {
         return `
           <g class="map-bus-pin" data-radar-route="${p.routeKey}" style="cursor:pointer;">
             ${leader}
-            <g transform="translate(${p.x}, ${p.y})">
-              <rect x="-${halfW}" y="-11" width="${width}" height="22" rx="11" fill="var(--surface)" stroke="${p.accentHex}" stroke-width="${p.isSel ? 2.5 : 1.6}" stroke-dasharray="3 2" />
+            <g transform="translate(${p.x}, ${p.y})" filter="url(#radar-pin-shadow)">
+              <rect x="-${halfW}" y="-11" width="${width}" height="22" rx="11" fill="${isDark ? "#0f172a" : "#ffffff"}" stroke="${p.accentHex}" stroke-width="${p.isSel ? 2.5 : 1.7}" stroke-dasharray="3 2" />
               <text x="0" y="4" text-anchor="middle" fill="${p.accentHex}" font-size="12" font-weight="700">${pillText}</text>
             </g>
           </g>
@@ -5553,9 +5613,9 @@ window.BAGUIO_TRANSIT_DATA = (function () {
       return `
         <g class="map-bus-pin ${isPulse ? "is-pulsing" : ""}" data-radar-route="${p.routeKey}" style="cursor:pointer;">
           ${leader}
-          <g transform="translate(${p.x}, ${p.y})">
+          <g transform="translate(${p.x}, ${p.y})" filter="url(#radar-pin-shadow)">
             ${isPulse ? `<circle cx="0" cy="0" r="19" fill="${p.accentHex}" fill-opacity="0.22" class="pulse-ring" />` : ""}
-            ${p.isSel ? `<rect x="-${Number(halfW) + 3}" y="-15" width="${width + 6}" height="30" rx="15" fill="none" stroke="var(--text)" stroke-width="2" />` : ""}
+            ${p.isSel ? `<rect x="-${Number(halfW) + 3}" y="-15" width="${width + 6}" height="30" rx="15" fill="none" stroke="${isDark ? "#f8fafc" : "#0f172a"}" stroke-width="2" />` : ""}
             <rect x="-${halfW}" y="-12" width="${width}" height="24" rx="12" fill="${p.accentHex}" stroke="#ffffff" stroke-width="1.8" ${isSchedEst ? 'stroke-dasharray="4 3"' : ""} />
             <text x="0" y="4" text-anchor="middle" fill="${p.textColor}" font-size="12" font-weight="800">${pillText}</text>
           </g>
@@ -5563,21 +5623,24 @@ window.BAGUIO_TRANSIT_DATA = (function () {
       `;
     }).join("");
 
+    const labelFill = isDark ? "#f1f5f9" : "#1e293b";
+    const labelHalo = isDark ? "#0f172a" : "#ffffff";
     const landmarksHtml = landmarks.map((lm) => {
-      const p = projectHeroCoord(lm.lat, lm.lng, mapRegion);
+      const p = projectHeroCoord(lm.lat, lm.lng);
       const label = state.lang === "tc" ? lm.tc : lm.en;
-      return `<text x="${p.x + (lm.dx || 0)}" y="${p.y + lm.dy}" text-anchor="${lm.anchor}" fill="var(--text)" font-size="12" font-weight="700" paint-order="stroke" stroke="var(--map-land)" stroke-width="3.5">${label}</text>`;
+      return `<text x="${p.x + (lm.dx || 0)}" y="${p.y + lm.dy}" text-anchor="${lm.anchor}" fill="${labelFill}" font-size="12" font-weight="700" paint-order="stroke" stroke="${labelHalo}" stroke-opacity="0.88" stroke-width="3.6" stroke-linejoin="round">${label}</text>`;
     }).join("");
 
-    const harbourHeader = mapRegion === "cross"
-      ? `<text x="20" y="26" text-anchor="start" fill="var(--text-muted)" font-size="12" font-weight="600">${state.lang === "tc" ? "西區海底隧道過海雷達 (971)" : "WHC Cross-Harbour Live Radar (971)"}</text>`
-      : `<text x="440" y="26" text-anchor="middle" fill="var(--text-muted)" font-size="12" font-weight="600">${state.lang === "tc" ? "維多利亞港 · 港島西及南區實時位置圖" : "Victoria Harbour · HK Island West & South Radar"}</text>`;
+    const waterTextFill = isDark ? "#93c5fd" : "#1e4976";
+    const harbourHeader = `<text x="440" y="34" text-anchor="middle" fill="${waterTextFill}" fill-opacity="0.82" font-size="12" font-weight="600" letter-spacing="0.06em">${state.lang === "tc" ? "維多利亞港 · 專線小巴走廊" : "Victoria Harbour · Minibus Corridor"}</text>`;
 
     svg.innerHTML = `
-      <rect width="880" height="390" fill="var(--map-water)" />
-      ${landHtml}
+      ${defsHtml}
+      <rect width="880" height="495" fill="var(--map-water)" />
+      ${basemapHtml}
       ${harbourHeader}
-      ${routePathsHtml}
+      ${unselectedPathsHtml}
+      ${selectedPathHtml}
       ${baguioBeaconHtml}
       ${selectedStopsHtml}
       ${landmarksHtml}
@@ -5648,8 +5711,6 @@ window.BAGUIO_TRANSIT_DATA = (function () {
       const pinned = Boolean(state.pinnedKeys[route.key]);
       const watching = Boolean(state.watchedKeys[route.key]);
       const title = state.lang === "tc" ? route.titleTc : route.titleEn;
-      const subtitle = state.lang === "tc" ? route.subtitleTc : route.subtitleEn;
-      const fare = state.lang === "tc" ? route.fareTc : route.fareEn;
       const fresh = formatFreshnessInfo(
         getEffectiveRouteTimestampMs(route, refMs),
         refMs,
@@ -5658,17 +5719,6 @@ window.BAGUIO_TRANSIT_DATA = (function () {
         state.lang,
         state.routeFetchStatus[route.key]
       );
-
-      const sourceTagClass = state.previewDaytime
-        ? "sim"
-        : route.type === "scheduled_hr42"
-        ? "timetable"
-        : "gps";
-      const sourceTagText = state.previewDaytime
-        ? t.simTag
-        : route.type === "scheduled_hr42"
-        ? t.timetableTag
-        : t.gpsTag;
       const peakPillHtml = route.peakOnly ? `<span class="peak-pill">${t.peakBadge}</span>` : "";
 
       // Status pill + location items
@@ -5727,12 +5777,11 @@ window.BAGUIO_TRANSIT_DATA = (function () {
               <span class="route-badge ${route.colorVar}">${route.badgeText}</span>
               <div class="route-titles">
                 <h2 class="route-name">${title}</h2>
-                <p class="route-sub">${subtitle}</p>
               </div>
             </div>
             <div class="route-actions-top">
               ${peakPillHtml}
-              <span class="source-tag ${sourceTagClass}">${sourceTagText}</span>
+              <span class="freshness-pill ${fresh.state} tabular" data-freshness-route="${route.key}">${fresh.text}</span>
               <button
                 type="button"
                 class="icon-mini-btn ${watching ? "watching" : ""}"
@@ -5757,12 +5806,6 @@ window.BAGUIO_TRANSIT_DATA = (function () {
           </div>
 
           <div class="location-body">
-            <div class="location-status-row">
-              <span class="loc-state-pill ${statusClass}">${statusLabel}</span>
-              <span class="freshness-pill ${fresh.state} tabular" data-freshness-route="${route.key}">${fresh.text}</span>
-              ${(rad.terminusNext && rad.vehicles.length > 0) ? `<span class="terminus-sub tabular">${t.nextFromTerminus}: ${rad.terminusNext.scheduledHm}</span>` : ""}
-              ${manualBtnHtml}
-            </div>
             <div class="bus-loc-list">${locLinesHtml}</div>
             <div class="progress-rail-wrap">
               <span class="rail-end-label">${startShort}</span>
@@ -5775,11 +5818,12 @@ window.BAGUIO_TRANSIT_DATA = (function () {
           </div>
 
           <div class="route-foot">
-            <div class="route-meta-inline">
-              <span>${t.fare}: <strong>${fare}</strong></span>
-              <span>${t.journey}: ~${route.durationMin} ${t.min}</span>
+            <div class="route-foot-left">
+              <span class="loc-state-pill ${statusClass}">${statusLabel}</span>
+              ${(rad.terminusNext && rad.vehicles.length > 0) ? `<span class="terminus-sub tabular">${t.nextFromTerminus}: ${rad.terminusNext.scheduledHm}</span>` : ""}
+              ${manualBtnHtml}
             </div>
-            <span class="inspect-hint">${state.lang === "tc" ? "查看沿途位置及規律 →" : "Live stops & patterns →"}</span>
+            <span class="inspect-hint">${state.lang === "tc" ? "沿途位置 →" : "Live stops →"}</span>
           </div>
         </article>
       `;
@@ -5805,7 +5849,6 @@ window.BAGUIO_TRANSIT_DATA = (function () {
     const logBtn = document.getElementById("detail-log-btn");
     if (!route) {
       document.getElementById("detail-panel-title").textContent = t.routeDetails;
-      document.getElementById("detail-panel-fare").textContent = "";
       const dfEl = document.getElementById("detail-freshness-badge");
       if (dfEl) { dfEl.textContent = ""; dfEl.className = "freshness-pill tabular"; }
       if (logBtn) logBtn.hidden = true;
@@ -5820,7 +5863,6 @@ window.BAGUIO_TRANSIT_DATA = (function () {
 
     const title = state.lang === "tc" ? route.titleTc : route.titleEn;
     document.getElementById("detail-panel-title").textContent = `${route.badgeText} · ${title}`;
-    document.getElementById("detail-panel-fare").textContent = state.lang === "tc" ? route.fareTc : route.fareEn;
     if (logBtn) {
       logBtn.hidden = false;
       logBtn.textContent = t.logMovingBtn;
@@ -5839,22 +5881,52 @@ window.BAGUIO_TRANSIT_DATA = (function () {
     body.style.setProperty("--route-accent", route.accentHex);
 
     if (state.detailTab === "stops") {
-      // Group vehicles by the segment before toStop.seq
       const stopArrivals = computeAllStopArrivals(route, rad, refMs, state.isPublicHoliday);
-      const itemsHtml = [];
-      route.stops.forEach((s, sIdx) => {
-        const vehiclesBeforeStop = rad.vehicles.filter((v) => {
-          if (v.fromStop && v.toStop) {
-            return v.toStop.seq === s.seq && v.fromStop.seq < s.seq;
-          }
-          return !v.fromStop && v.toStop && v.toStop.seq === s.seq;
-        });
+      const vehiclesByIdx = route.stops.map(() => []);
 
-        for (const v of vehiclesBeforeStop) {
-          itemsHtml.push(`
-            <li class="stop-bus-marker">
-              <span class="bus-marker-pill" style="background:${route.accentHex};color:${route.badgeStyle === "citybus" ? "#111827" : "#ffffff"}">${t.busIsHere} → ${route.badgeText}</span>
-              <span class="bus-marker-detail tabular">${formatVehicleSentence(route, v, state.lang)}</span>
+      for (const v of rad.vehicles) {
+        let targetSeq = null;
+        let isJustLeft = false;
+        if (v.fromStop && v.toStop && v.fromStop.seq < v.toStop.seq) {
+          targetSeq = v.toStop.seq;
+        } else if (!v.fromStop && v.toStop) {
+          targetSeq = v.toStop.seq;
+        } else if (v.fromStop && v.toStop && v.fromStop.seq === v.toStop.seq) {
+          targetSeq = v.fromStop.seq;
+          isJustLeft = true;
+        } else if (v.toStop) {
+          targetSeq = v.toStop.seq;
+        }
+        const matchedIdx = targetSeq !== null ? route.stops.findIndex((s) => s.seq === targetSeq) : -1;
+        const targetIdx = matchedIdx >= 0 ? matchedIdx : 0;
+        if (vehiclesByIdx[targetIdx]) {
+          vehiclesByIdx[targetIdx].push({ v, isJustLeft });
+        }
+      }
+
+      let leadStopIdx = 0;
+      if (rad.vehicles.length > 0) {
+        for (let i = route.stops.length - 1; i >= 0; i--) {
+          if (vehiclesByIdx[i].length > 0) {
+            leadStopIdx = i;
+            break;
+          }
+        }
+      }
+
+      const renderStopAndMarkers = (sIdx, isTopLead) => {
+        const s = route.stops[sIdx];
+        const vehList = vehiclesByIdx[sIdx] || [];
+        const rows = [];
+
+        for (const item of vehList) {
+          const pillLabel = item.isJustLeft
+            ? `${t.justLeft} → ${route.badgeText}`
+            : `${t.busIsHere} → ${route.badgeText}`;
+          rows.push(`
+            <li class="stop-bus-marker${isTopLead ? " is-top" : ""}"${isTopLead ? ' data-bus-marker="top"' : ""}>
+              <span class="bus-marker-pill" style="background:${route.accentHex};color:${route.badgeStyle === "citybus" ? "#111827" : "#ffffff"}">${pillLabel}</span>
+              <span class="bus-marker-detail tabular">${formatVehicleSentence(route, item.v, state.lang)}</span>
             </li>
           `);
         }
@@ -5887,8 +5959,8 @@ window.BAGUIO_TRANSIT_DATA = (function () {
           }
         }
 
-        itemsHtml.push(`
-          <li class="stop-step ${vehiclesBeforeStop.length > 0 ? "active" : ""}">
+        rows.push(`
+          <li class="stop-step ${vehList.length > 0 ? "active" : ""}">
             <span class="stop-rail" aria-hidden="true">
               <span class="stop-dot"></span>
               <span class="stop-line"></span>
@@ -5899,22 +5971,52 @@ window.BAGUIO_TRANSIT_DATA = (function () {
             </div>
           </li>
         `);
+        return rows.join("");
+      };
 
-        // Catch any vehicle past last checkpoint edge cleanly at first stop if index === 0 not matched
-        if (sIdx === 0 && vehiclesBeforeStop.length === 0) {
-          const justLeftSelf = rad.vehicles.find((v) => v.fromStop && v.toStop && v.fromStop.seq === v.toStop.seq && v.fromStop.seq === s.seq);
-          if (justLeftSelf) {
-            itemsHtml.push(`
-              <li class="stop-bus-marker">
-                <span class="bus-marker-pill" style="background:${route.accentHex};color:${route.badgeStyle === "citybus" ? "#111827" : "#ffffff"}">${t.justLeft}</span>
-                <span class="bus-marker-detail tabular">${formatVehicleSentence(route, justLeftSelf, state.lang)}</span>
-              </li>
-            `);
+      const upcomingItemsHtml = [];
+      for (let i = leadStopIdx; i < route.stops.length; i++) {
+        upcomingItemsHtml.push(renderStopAndMarkers(i, i === leadStopIdx));
+      }
+
+      let earlierHtml = "";
+      if (leadStopIdx > 0) {
+        const earlierCount = leadStopIdx;
+        const firstSeq = route.stops[0].seq;
+        const prevSeq = route.stops[leadStopIdx - 1].seq;
+        const trailingList = [];
+        const earlierItemsHtml = [];
+        for (let i = 0; i < leadStopIdx; i++) {
+          for (const item of vehiclesByIdx[i]) {
+            trailingList.push({ v: item.v, sIdx: i });
           }
+          earlierItemsHtml.push(renderStopAndMarkers(i, false));
         }
-      });
+        let trailingHint = "";
+        if (trailingList.length > 0) {
+          const nearestTrail = trailingList[trailingList.length - 1];
+          const trStop = nearestTrail.v.toStop || nearestTrail.v.fromStop || route.stops[nearestTrail.sIdx];
+          const trShort = trStop ? (state.lang === "tc" ? trStop.shortTc : trStop.shortEn) : "";
+          trailingHint = state.lang === "tc"
+            ? `後方 +${trailingList.length} 輛${trShort ? ` (${trShort})` : ""}`
+            : `+${trailingList.length} ${trailingList.length === 1 ? "bus" : "buses"} behind${trShort ? ` (${trShort})` : ""}`;
+        }
+        const isExpanded = Boolean(state.expandedEarlierStops[route.key]);
+        const toggleLabel = state.lang === "tc"
+          ? `${isExpanded ? "▾ 收起" : "▸ 顯示"}前 ${earlierCount} 個已過車站 (#${firstSeq}–#${prevSeq})`
+          : `${isExpanded ? "▾ Hide" : "▸ Show"} ${earlierCount} earlier ${earlierCount === 1 ? "stop" : "stops"} (#${firstSeq}–#${prevSeq})`;
+        earlierHtml = `
+          <div class="earlier-stops-wrap">
+            <button type="button" class="earlier-stops-toggle" data-toggle-earlier="${route.key}" aria-expanded="${isExpanded}">
+              <span>${toggleLabel}</span>
+              ${trailingHint ? `<span class="earlier-stops-toggle-meta tabular">${trailingHint}</span>` : ""}
+            </button>
+            ${isExpanded ? `<ol class="stop-timeline stop-timeline-earlier">${earlierItemsHtml.join("")}</ol>` : ""}
+          </div>
+        `;
+      }
 
-      body.innerHTML = `<ol class="stop-timeline">${itemsHtml.join("")}</ol>`;
+      body.innerHTML = `<ol class="stop-timeline">${upcomingItemsHtml.join("")}</ol>${earlierHtml}`;
     } else if (state.detailTab === "patterns") {
       const targetFilterKey = state.logFilterAllRoutes ? null : route.key;
       const stats = computeDeparturePatterns(activeLogs, targetFilterKey);
@@ -6020,14 +6122,13 @@ window.BAGUIO_TRANSIT_DATA = (function () {
     const routes = getActiveRoutes();
     if (!routes.some((r) => r.key === state.selectedRouteKey) && routes.length > 0) {
       state.selectedRouteKey = routes[0].key;
-      state.mapRegion = routes[0].crossHarbour ? "cross" : "island";
     }
     const radars = routes.map((r) => getRouteRadar(r, nowMs));
 
     applyTheme();
     renderHeaderAndToolbars(nowMs);
     renderSummaryStrip(routes, radars, nowMs);
-    renderHeroRadarMap(routes, radars);
+    renderHeroRadarMap(routes, radars, nowMs);
     renderRouteCards(routes, radars, nowMs);
     renderDetailPanel(routes, radars, nowMs);
     updateFreshnessBadges(nowMs);
@@ -6137,32 +6238,14 @@ window.BAGUIO_TRANSIT_DATA = (function () {
       const btn = e.target.closest("[data-cat]");
       if (!btn) return;
       state.activeCategory = btn.getAttribute("data-cat");
-      state.mapRegion = state.activeCategory === "citybus" ? "cross" : "island";
       renderAll();
       fetchAllRadarData();
-    });
-
-    document.getElementById("map-mode-island").addEventListener("click", () => {
-      state.mapRegion = "island";
-      renderAll();
-    });
-
-    document.getElementById("map-mode-cross").addEventListener("click", () => {
-      state.mapRegion = "cross";
-      renderAll();
     });
 
     document.getElementById("corridor-svg").addEventListener("click", (e) => {
       const pin = e.target.closest("[data-radar-route]");
       if (!pin) return;
-      const rKey = pin.getAttribute("data-radar-route");
-      const route = getRouteByKey(rKey);
-      state.selectedRouteKey = rKey;
-      if (route && route.crossHarbour && state.mapRegion === "island") {
-        // Stay in current view if user is comparing locally unless pin was off-island
-        const isInKowloonTxt = pin.textContent && pin.textContent.includes("KLN");
-        if (isInKowloonTxt) state.mapRegion = "cross";
-      }
+      state.selectedRouteKey = pin.getAttribute("data-radar-route");
       renderAll();
     });
 
@@ -6188,11 +6271,12 @@ window.BAGUIO_TRANSIT_DATA = (function () {
       }
       const card = e.target.closest("[data-route-key]");
       if (card) {
-        const key = card.getAttribute("data-route-key");
-        state.selectedRouteKey = key;
-        const route = getRouteByKey(key);
-        if (route) state.mapRegion = route.crossHarbour ? "cross" : "island";
+        state.selectedRouteKey = card.getAttribute("data-route-key");
         renderAll();
+        if (typeof global.innerWidth === "number" && global.innerWidth <= 920) {
+          const dp = document.getElementById("detail-panel");
+          if (dp && dp.scrollIntoView) dp.scrollIntoView({ behavior: "smooth", block: "start" });
+        }
       }
     });
 
@@ -6200,6 +6284,13 @@ window.BAGUIO_TRANSIT_DATA = (function () {
       if (e.target.closest("#tab-stops")) { state.detailTab = "stops"; renderAll(); return; }
       if (e.target.closest("#tab-patterns")) { state.detailTab = "patterns"; renderAll(); return; }
       if (e.target.closest("#tab-timetable")) { state.detailTab = "timetable"; renderAll(); return; }
+      const earlierBtn = e.target.closest("[data-toggle-earlier]");
+      if (earlierBtn) {
+        const rk = earlierBtn.getAttribute("data-toggle-earlier");
+        state.expandedEarlierStops[rk] = !state.expandedEarlierStops[rk];
+        renderAll();
+        return;
+      }
       const lBtn = e.target.closest("[data-log-route]");
       if (lBtn) { logManualDeparture(lBtn.getAttribute("data-log-route")); return; }
       if (e.target.id === "pat-filter-route") { state.logFilterAllRoutes = false; renderAll(); return; }
