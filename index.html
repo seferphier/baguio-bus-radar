@@ -1138,23 +1138,68 @@ input:focus-visible {
 /* Hero Live Bus Radar Map */
 .radar-hero-panel {
   padding: 14px 16px;
+  min-width: 0;
+  max-width: 100%;
 }
 
 .radar-header {
   flex-wrap: wrap;
   align-items: center;
+  gap: 8px 12px;
 }
 
 .radar-title-wrap {
   display: flex;
   flex-direction: column;
   gap: 2px;
+  min-width: 0;
+  flex: 1 1 auto;
 }
 
 .radar-map-controls {
-  display: flex;
+  display: inline-flex;
   align-items: center;
-  gap: 8px;
+  gap: 4px;
+  flex-shrink: 0;
+}
+
+.map-zoom-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  height: 28px;
+  min-width: 28px;
+  padding: 0 8px;
+  border-radius: var(--radius-sm);
+  border: 1px solid var(--border);
+  background-color: var(--surface-subtle);
+  color: var(--text);
+  font-size: 12px;
+  font-weight: 700;
+  line-height: 1;
+  cursor: pointer;
+  transition: background-color 0.15s ease, border-color 0.15s ease, color 0.15s ease;
+}
+
+.map-zoom-btn:hover:not(:disabled) {
+  background-color: var(--surface-hover);
+  border-color: var(--border-strong);
+}
+
+.map-zoom-btn:disabled {
+  opacity: 0.42;
+  cursor: not-allowed;
+}
+
+.map-zoom-pill {
+  min-width: 44px;
+  font-variant-numeric: tabular-nums;
+}
+
+.map-zoom-btn.is-active {
+  background-color: var(--brand-soft);
+  border-color: hsla(160, 84%, 39%, 0.45);
+  color: var(--brand-text);
 }
 
 @keyframes radar-pulse {
@@ -1180,10 +1225,28 @@ input:focus-visible {
 
 .map-frame {
   width: 100%;
+  max-width: 100%;
   border-radius: var(--radius-md);
   border: 1px solid var(--border);
   background-color: var(--map-water);
   overflow: hidden;
+  -webkit-overflow-scrolling: touch;
+}
+
+.map-frame[data-zoomed="true"] {
+  overflow-x: auto;
+  overflow-y: hidden;
+  cursor: grab;
+}
+
+.map-frame[data-zoomed="true"][data-pan-y="true"] {
+  overflow: auto;
+  max-height: 520px;
+}
+
+.map-frame.is-dragging {
+  cursor: grabbing;
+  user-select: none;
 }
 
 .corridor-svg {
@@ -1764,11 +1827,15 @@ input:focus-visible {
   }
 
   .app-main {
-    padding: 12px 12px 28px;
+    padding: 10px 10px 28px;
   }
 
   .radar-hero-panel {
-    padding: 12px;
+    padding: 10px 8px;
+  }
+
+  .map-frame[data-zoomed="true"][data-pan-y="true"] {
+    max-height: 380px;
   }
 
   .rail-end-label {
@@ -1877,10 +1944,15 @@ input:focus-visible {
           <h2 id="map-panel-title" class="panel-title">Live Minibus Radar · 28 · 28M · 8/8X · HR42</h2>
           <span id="map-panel-sub" class="panel-sub">Click any vehicle pin to inspect</span>
         </div>
+        <div class="radar-map-controls" role="group" aria-label="Map zoom controls">
+          <button id="map-zoom-out" type="button" class="map-zoom-btn" aria-label="Zoom out map">−</button>
+          <button id="map-zoom-toggle" type="button" class="map-zoom-btn map-zoom-pill" aria-label="Toggle map magnification">Fit</button>
+          <button id="map-zoom-in" type="button" class="map-zoom-btn" aria-label="Zoom in map">+</button>
+        </div>
       </div>
 
-      <div class="map-frame">
-        <svg id="corridor-svg" class="corridor-svg" viewBox="0 0 880 495" role="img" aria-label="Live minibus positions toward Baguio Villa"></svg>
+      <div id="map-frame" class="map-frame">
+        <svg id="corridor-svg" class="corridor-svg" viewBox="120 66 676 354" role="img" aria-label="Live minibus positions toward Baguio Villa"></svg>
       </div>
 
       <div id="map-callout" class="map-callout"></div>
@@ -4747,6 +4819,8 @@ window.BAGUIO_MAP_ASSETS = {"light":"data:image/webp;base64,UklGRqofAABXRUJQVlA4
       mapSubCount: (m, w) => `${m} moving · ${w} waiting at terminus · Click any pin`,
       mapIsland: "HK Island",
       mapCross: "Cross-Harbour",
+      mapZoomFit: "Fit",
+      mapSwipeHint: "Swipe map to pan",
       legendMoving: "Moving (GPS)",
       legendDeparted: "Just Left Terminus",
       legendWaiting: "At Terminus (未開出)",
@@ -4844,6 +4918,8 @@ window.BAGUIO_MAP_ASSETS = {"light":"data:image/webp;base64,UklGRqofAABXRUJQVlA4
       mapSubCount: (m, w) => `${m} 輛行駛中 · ${w} 班總站候客 · 點擊地圖圖標查看`,
       mapIsland: "港島西/南區",
       mapCross: "過海線 (971)",
+      mapZoomFit: "全覽",
+      mapSwipeHint: "左右滑動地圖",
       legendMoving: "行駛中 (GPS)",
       legendDeparted: "剛剛開出",
       legendWaiting: "總站未開出",
@@ -4911,6 +4987,13 @@ window.BAGUIO_MAP_ASSETS = {"light":"data:image/webp;base64,UklGRqofAABXRUJQVlA4
     } catch (_) {}
   }
 
+  const MAP_VIEWBOX = { x: 120, y: 66, w: 676, h: 354 };
+  const MAP_ZOOM_STEPS = [1, 1.4, 1.75, 2.2];
+
+  function getDefaultMapZoom() {
+    return typeof global.innerWidth === "number" && global.innerWidth <= 640 ? 1.75 : 1;
+  }
+
   const prefersDark =
     typeof global.matchMedia === "function" &&
     global.matchMedia("(prefers-color-scheme: dark)").matches;
@@ -4922,6 +5005,9 @@ window.BAGUIO_MAP_ASSETS = {"light":"data:image/webp;base64,UklGRqofAABXRUJQVlA4
     activeCategory: "all",
     selectedRouteKey: "28_in",
     mapRegion: "island", // "island" | "cross"
+    mapZoom: getDefaultMapZoom(),
+    mapZoomUserSet: false,
+    lastMapCounts: { moving: 0, waiting: 0 },
     detailTab: "stops", // "stops" | "patterns" | "timetable"
     expandedEarlierStops: {}, // routeKey -> boolean
     logFilterAllRoutes: false,
@@ -5765,9 +5851,104 @@ window.BAGUIO_MAP_ASSETS = {"light":"data:image/webp;base64,UklGRqofAABXRUJQVlA4
       : t.autoRefresh(state.countdownSec);
   }
 
+  function updateMapSubtitle(movingCount, waitingCount) {
+    const t = I18N[state.lang];
+    if (typeof movingCount === "number" && typeof waitingCount === "number") {
+      state.lastMapCounts = { moving: movingCount, waiting: waitingCount };
+    }
+    const m = state.lastMapCounts ? state.lastMapCounts.moving : 0;
+    const w = state.lastMapCounts ? state.lastMapCounts.waiting : 0;
+    const el = document.getElementById("map-panel-sub");
+    if (!el) return;
+    const base = t.mapSubCount(m, w);
+    el.textContent = (Number(state.mapZoom) || 1) > 1.01 ? `${base} · ${t.mapSwipeHint}` : base;
+  }
+
+  function applyMapZoom() {
+    const frame = document.getElementById("map-frame");
+    const svg = document.getElementById("corridor-svg");
+    const btnOut = document.getElementById("map-zoom-out");
+    const btnToggle = document.getElementById("map-zoom-toggle");
+    const btnIn = document.getElementById("map-zoom-in");
+    const t = I18N[state.lang];
+    const zoom = Number(state.mapZoom) || 1;
+    const isZoomed = zoom > 1.01;
+
+    if (svg) {
+      svg.style.width = isZoomed ? `${Math.round(zoom * 100)}%` : "100%";
+      svg.style.minWidth = "";
+    }
+    if (frame) {
+      frame.setAttribute("data-zoomed", isZoomed ? "true" : "false");
+      const allowPanY = isZoomed && (zoom > 1.8 || (typeof global.innerWidth === "number" && global.innerWidth > 640));
+      if (allowPanY) {
+        frame.setAttribute("data-pan-y", "true");
+      } else {
+        frame.removeAttribute("data-pan-y");
+      }
+    }
+    if (btnOut) btnOut.disabled = !isZoomed;
+    if (btnIn) btnIn.disabled = zoom >= MAP_ZOOM_STEPS[MAP_ZOOM_STEPS.length - 1] - 0.01;
+    if (btnToggle) {
+      btnToggle.textContent = isZoomed ? `${Number(zoom.toFixed(1))}×` : t.mapZoomFit;
+      btnToggle.classList.toggle("is-active", isZoomed);
+    }
+  }
+
+  function setMapZoom(nextZoom, preserveCenter = true) {
+    const frame = document.getElementById("map-frame");
+    let centerRatioX = 0.28;
+    let centerRatioY = 0.5;
+    if (preserveCenter && frame && frame.scrollWidth > 0 && frame.clientWidth > 0) {
+      centerRatioX = (frame.scrollLeft + frame.clientWidth * 0.5) / frame.scrollWidth;
+      centerRatioY = frame.scrollHeight > 0 ? (frame.scrollTop + frame.clientHeight * 0.5) / frame.scrollHeight : 0.5;
+    }
+
+    const maxZ = MAP_ZOOM_STEPS[MAP_ZOOM_STEPS.length - 1];
+    state.mapZoom = clamp(Number(nextZoom) || 1, 1, maxZ);
+    applyMapZoom();
+    updateMapSubtitle();
+
+    if (frame) {
+      if (state.mapZoom <= 1.01) {
+        frame.scrollLeft = 0;
+        frame.scrollTop = 0;
+      } else if (preserveCenter && frame.scrollWidth > frame.clientWidth) {
+        frame.scrollLeft = clamp(centerRatioX * frame.scrollWidth - frame.clientWidth * 0.5, 0, frame.scrollWidth - frame.clientWidth);
+        if (frame.getAttribute("data-pan-y") === "true" && frame.scrollHeight > frame.clientHeight) {
+          frame.scrollTop = clamp(centerRatioY * frame.scrollHeight - frame.clientHeight * 0.5, 0, frame.scrollHeight - frame.clientHeight);
+        }
+      }
+    }
+  }
+
+  function centerMapOnRoute(route, radar, smooth = true) {
+    if ((Number(state.mapZoom) || 1) <= 1.01 || !route) return;
+    const frame = document.getElementById("map-frame");
+    const svg = document.getElementById("corridor-svg");
+    if (!frame || !svg || !svg.clientWidth) return;
+
+    const targetPt = (radar && radar.vehicles && radar.vehicles.length > 0)
+      ? radar.vehicles[0]
+      : (route.stops && route.stops.length > 0 ? route.stops[0] : null);
+    if (!targetPt || typeof targetPt.lat !== "number" || typeof targetPt.lng !== "number") return;
+
+    const p = projectHeroCoord(targetPt.lat, targetPt.lng);
+    const normX = clamp((p.x - MAP_VIEWBOX.x) / MAP_VIEWBOX.w, 0, 1);
+    const targetLeft = clamp(normX * svg.clientWidth - frame.clientWidth * 0.5, 0, Math.max(0, frame.scrollWidth - frame.clientWidth));
+    if (typeof frame.scrollTo === "function") {
+      frame.scrollTo({ left: targetLeft, behavior: smooth ? "smooth" : "auto" });
+    } else {
+      frame.scrollLeft = targetLeft;
+    }
+  }
+
   function renderHeroRadarMap(routes, radars, nowMs) {
     const t = I18N[state.lang];
     const svg = document.getElementById("corridor-svg");
+    if (svg) {
+      svg.setAttribute("viewBox", `${MAP_VIEWBOX.x} ${MAP_VIEWBOX.y} ${MAP_VIEWBOX.w} ${MAP_VIEWBOX.h}`);
+    }
     const refMs = typeof nowMs === "number" ? nowMs : getEffectiveNowMs();
     const selRoute = getRouteByKey(state.selectedRouteKey) || routes[0];
 
@@ -5789,7 +5970,7 @@ window.BAGUIO_MAP_ASSETS = {"light":"data:image/webp;base64,UklGRqofAABXRUJQVlA4
       totalMoving += rad.vehicles.length;
       if (rad.terminusNext) totalWaiting += 1;
     });
-    document.getElementById("map-panel-sub").textContent = t.mapSubCount(totalMoving, totalWaiting);
+    updateMapSubtitle(totalMoving, totalWaiting);
 
     const isDark = state.theme === "dark"
       ? true
@@ -5814,12 +5995,12 @@ window.BAGUIO_MAP_ASSETS = {"light":"data:image/webp;base64,UklGRqofAABXRUJQVlA4
     `;
 
     const landmarks = [
-      { lat: 22.2620, lng: 114.1330, en: "Baguio Villa", tc: "碧瑤灣", anchor: "end", dx: -24, dy: 4 },
-      { lat: 22.2825, lng: 114.1276, en: "Kennedy Town", tc: "堅尼地城", anchor: "end", dx: -12, dy: -10 },
-      { lat: 22.2837, lng: 114.1365, en: "HKU", tc: "香港大學", anchor: "middle", dx: 12, dy: -34 },
+      { lat: 22.2620, lng: 114.1330, en: "Baguio Villa", tc: "碧瑤灣", anchor: "middle", dx: 0, dy: 30 },
+      { lat: 22.2825, lng: 114.1276, en: "Kennedy Town", tc: "堅尼地城", anchor: "start", dx: -38, dy: -16 },
+      { lat: 22.2837, lng: 114.1365, en: "HKU", tc: "香港大學", anchor: "middle", dx: 12, dy: -28 },
       { lat: 22.2822, lng: 114.1585, en: "Central", tc: "中環", anchor: "middle", dx: 0, dy: -16 },
       { lat: 22.2775, lng: 114.1725, en: "Wan Chai", tc: "灣仔", anchor: "middle", dx: 0, dy: -16 },
-      { lat: 22.2780, lng: 114.1847, en: "Causeway Bay", tc: "銅鑼灣", anchor: "start", dx: 6, dy: -14 },
+      { lat: 22.2780, lng: 114.1847, en: "Causeway Bay", tc: "銅鑼灣", anchor: "end", dx: 44, dy: -20 },
     ];
 
     const unselectedPathsHtml = mapRoutes
@@ -5886,7 +6067,7 @@ window.BAGUIO_MAP_ASSETS = {"light":"data:image/webp;base64,UklGRqofAABXRUJQVlA4
           const pt = projectHeroCoord(v.lat, v.lng);
           const etaTag = v.etaToEndMin !== null ? `${v.etaToEndMin}m` : "";
           const pillText = etaTag ? `${r.badgeText} · ${etaTag}` : r.badgeText;
-          const w = Math.max(46, pillText.length * 7.6 + 14);
+          const w = Math.max(48, pillText.length * 7.8 + 15);
           rawPins.push({
             id: `${r.key}_v_${vIdx}`,
             routeKey: r.key,
@@ -5909,7 +6090,7 @@ window.BAGUIO_MAP_ASSETS = {"light":"data:image/webp;base64,UklGRqofAABXRUJQVlA4
         const pt = projectHeroCoord(s0.lat, s0.lng);
         const etaTag = rad.terminusNext.scheduledHm;
         const pillText = etaTag ? `${r.badgeText} · ${etaTag}` : r.badgeText;
-        const w = Math.max(46, pillText.length * 7.6 + 14);
+        const w = Math.max(48, pillText.length * 7.8 + 15);
         rawPins.push({
           id: `${r.key}_term`,
           routeKey: r.key,
@@ -5929,14 +6110,14 @@ window.BAGUIO_MAP_ASSETS = {"light":"data:image/webp;base64,UklGRqofAABXRUJQVlA4
       }
     });
 
-    const laidPins = spreadMapPins(rawPins, 36, { minX: 52, maxX: 828, minY: 44, maxY: 456 });
+    const laidPins = spreadMapPins(rawPins, 36, { minX: 172, maxX: 744, minY: 102, maxY: 368 });
     const pinsHtml = laidPins.map((p) => {
       const displaced = Math.hypot(p.x - p.rawX, p.y - p.rawY) > 6;
       const leader = displaced
         ? `<line x1="${p.rawX}" y1="${p.rawY}" x2="${p.x}" y2="${p.y}" stroke="${p.accentHex}" stroke-width="1.3" stroke-opacity="0.7" /><circle cx="${p.rawX}" cy="${p.rawY}" r="3" fill="${p.accentHex}" />`
         : "";
       const pillText = p.pillText || (p.etaTag ? `${p.badge} · ${p.etaTag}` : p.badge);
-      const width = p.w || Math.max(46, pillText.length * 7.6 + 14);
+      const width = p.w || Math.max(48, pillText.length * 7.8 + 15);
       const halfW = (width / 2).toFixed(1);
 
       if (p.kind === "waiting") {
@@ -5944,8 +6125,8 @@ window.BAGUIO_MAP_ASSETS = {"light":"data:image/webp;base64,UklGRqofAABXRUJQVlA4
           <g class="map-bus-pin" data-radar-route="${p.routeKey}" style="cursor:pointer;">
             ${leader}
             <g transform="translate(${p.x}, ${p.y})" filter="url(#radar-pin-shadow)">
-              <rect x="-${halfW}" y="-11" width="${width}" height="22" rx="11" fill="${isDark ? "#0f172a" : "#ffffff"}" stroke="${p.accentHex}" stroke-width="${p.isSel ? 2.5 : 1.7}" stroke-dasharray="3 2" />
-              <text x="0" y="4" text-anchor="middle" fill="${p.accentHex}" font-size="12" font-weight="700">${pillText}</text>
+              <rect x="-${halfW}" y="-11.5" width="${width}" height="23" rx="11.5" fill="${isDark ? "#0f172a" : "#ffffff"}" stroke="${p.accentHex}" stroke-width="${p.isSel ? 2.5 : 1.7}" stroke-dasharray="3 2" />
+              <text x="0" y="4.5" text-anchor="middle" fill="${p.accentHex}" font-size="12.5" font-weight="700">${pillText}</text>
             </g>
           </g>
         `;
@@ -5958,9 +6139,9 @@ window.BAGUIO_MAP_ASSETS = {"light":"data:image/webp;base64,UklGRqofAABXRUJQVlA4
           ${leader}
           <g transform="translate(${p.x}, ${p.y})" filter="url(#radar-pin-shadow)">
             ${isPulse ? `<circle cx="0" cy="0" r="19" fill="${p.accentHex}" fill-opacity="0.22" class="pulse-ring" />` : ""}
-            ${p.isSel ? `<rect x="-${Number(halfW) + 3}" y="-15" width="${width + 6}" height="30" rx="15" fill="none" stroke="${isDark ? "#f8fafc" : "#0f172a"}" stroke-width="2" />` : ""}
-            <rect x="-${halfW}" y="-12" width="${width}" height="24" rx="12" fill="${p.accentHex}" stroke="#ffffff" stroke-width="1.8" ${isSchedEst ? 'stroke-dasharray="4 3"' : ""} />
-            <text x="0" y="4" text-anchor="middle" fill="${p.textColor}" font-size="12" font-weight="800">${pillText}</text>
+            ${p.isSel ? `<rect x="-${Number(halfW) + 3}" y="-15.5" width="${width + 6}" height="31" rx="15.5" fill="none" stroke="${isDark ? "#f8fafc" : "#0f172a"}" stroke-width="2" />` : ""}
+            <rect x="-${halfW}" y="-12.5" width="${width}" height="25" rx="12.5" fill="${p.accentHex}" stroke="#ffffff" stroke-width="1.8" ${isSchedEst ? 'stroke-dasharray="4 3"' : ""} />
+            <text x="0" y="4.5" text-anchor="middle" fill="${p.textColor}" font-size="12.5" font-weight="800">${pillText}</text>
           </g>
         </g>
       `;
@@ -5971,15 +6152,15 @@ window.BAGUIO_MAP_ASSETS = {"light":"data:image/webp;base64,UklGRqofAABXRUJQVlA4
     const landmarksHtml = landmarks.map((lm) => {
       const p = projectHeroCoord(lm.lat, lm.lng);
       const label = state.lang === "tc" ? lm.tc : lm.en;
-      return `<text x="${p.x + (lm.dx || 0)}" y="${p.y + lm.dy}" text-anchor="${lm.anchor}" fill="${labelFill}" font-size="12" font-weight="700" paint-order="stroke" stroke="${labelHalo}" stroke-opacity="0.88" stroke-width="3.6" stroke-linejoin="round">${label}</text>`;
+      return `<text x="${p.x + (lm.dx || 0)}" y="${p.y + lm.dy}" text-anchor="${lm.anchor}" fill="${labelFill}" font-size="12.5" font-weight="700" paint-order="stroke" stroke="${labelHalo}" stroke-opacity="0.88" stroke-width="3.6" stroke-linejoin="round">${label}</text>`;
     }).join("");
 
     const waterTextFill = isDark ? "#93c5fd" : "#1e4976";
-    const harbourHeader = `<text x="440" y="34" text-anchor="middle" fill="${waterTextFill}" fill-opacity="0.82" font-size="12" font-weight="600" letter-spacing="0.06em">${state.lang === "tc" ? "維多利亞港 · 專線小巴走廊" : "Victoria Harbour · Minibus Corridor"}</text>`;
+    const harbourHeader = `<text x="458" y="88" text-anchor="middle" fill="${waterTextFill}" fill-opacity="0.82" font-size="12" font-weight="600" letter-spacing="0.06em">${state.lang === "tc" ? "維多利亞港 · 專線小巴走廊" : "Victoria Harbour · Minibus Corridor"}</text>`;
 
     svg.innerHTML = `
       ${defsHtml}
-      <rect width="880" height="495" fill="var(--map-water)" />
+      <rect x="0" y="0" width="880" height="495" fill="var(--map-water)" />
       ${basemapHtml}
       ${harbourHeader}
       ${unselectedPathsHtml}
@@ -5989,6 +6170,8 @@ window.BAGUIO_MAP_ASSETS = {"light":"data:image/webp;base64,UklGRqofAABXRUJQVlA4
       ${landmarksHtml}
       ${pinsHtml}
     `;
+
+    applyMapZoom();
 
     // Selected-bus Callout Bar directly beneath Hero Map
     const callout = document.getElementById("map-callout");
@@ -6585,7 +6768,96 @@ window.BAGUIO_MAP_ASSETS = {"light":"data:image/webp;base64,UklGRqofAABXRUJQVlA4
       fetchAllRadarData();
     });
 
+    let mapDrag = null;
+    let suppressNextMapClick = false;
+    const mapFrame = document.getElementById("map-frame");
+    if (mapFrame) {
+      mapFrame.addEventListener("pointerdown", (e) => {
+        if (e.pointerType !== "mouse" || e.button !== 0 || (Number(state.mapZoom) || 1) <= 1.01) return;
+        mapDrag = {
+          pointerId: e.pointerId,
+          startX: e.clientX,
+          startY: e.clientY,
+          scrollLeft: mapFrame.scrollLeft,
+          scrollTop: mapFrame.scrollTop,
+          moved: false,
+        };
+      });
+      mapFrame.addEventListener("pointermove", (e) => {
+        if (!mapDrag || e.pointerId !== mapDrag.pointerId) return;
+        const dx = e.clientX - mapDrag.startX;
+        const dy = e.clientY - mapDrag.startY;
+        if (!mapDrag.moved && Math.hypot(dx, dy) > 5) {
+          mapDrag.moved = true;
+          mapFrame.classList.add("is-dragging");
+        }
+        if (mapDrag.moved) {
+          mapFrame.scrollLeft = mapDrag.scrollLeft - dx;
+          if (mapFrame.getAttribute("data-pan-y") === "true") {
+            mapFrame.scrollTop = mapDrag.scrollTop - dy;
+          }
+        }
+      });
+      const endMapDrag = (e) => {
+        if (!mapDrag || e.pointerId !== mapDrag.pointerId) return;
+        if (mapDrag.moved) {
+          suppressNextMapClick = true;
+          setTimeout(() => { suppressNextMapClick = false; }, 0);
+        }
+        mapFrame.classList.remove("is-dragging");
+        mapDrag = null;
+      };
+      mapFrame.addEventListener("pointerup", endMapDrag);
+      mapFrame.addEventListener("pointercancel", endMapDrag);
+    }
+
+    const zoomOutBtn = document.getElementById("map-zoom-out");
+    if (zoomOutBtn) {
+      zoomOutBtn.addEventListener("click", () => {
+        state.mapZoomUserSet = true;
+        const cur = Number(state.mapZoom) || 1;
+        const prevSteps = MAP_ZOOM_STEPS.filter((z) => z < cur - 0.01);
+        const next = prevSteps.length > 0 ? prevSteps[prevSteps.length - 1] : 1;
+        setMapZoom(next, true);
+      });
+    }
+
+    const zoomInBtn = document.getElementById("map-zoom-in");
+    if (zoomInBtn) {
+      zoomInBtn.addEventListener("click", () => {
+        state.mapZoomUserSet = true;
+        const cur = Number(state.mapZoom) || 1;
+        const nextStep = MAP_ZOOM_STEPS.find((z) => z > cur + 0.01);
+        const next = typeof nextStep === "number" ? nextStep : MAP_ZOOM_STEPS[MAP_ZOOM_STEPS.length - 1];
+        setMapZoom(next, true);
+      });
+    }
+
+    const zoomToggleBtn = document.getElementById("map-zoom-toggle");
+    if (zoomToggleBtn) {
+      zoomToggleBtn.addEventListener("click", () => {
+        state.mapZoomUserSet = true;
+        const next = (Number(state.mapZoom) || 1) > 1.01 ? 1 : 1.75;
+        setMapZoom(next, next > 1);
+      });
+    }
+
+    global.addEventListener("resize", () => {
+      if (!state.mapZoomUserSet) {
+        const next = getDefaultMapZoom();
+        if (Math.abs((Number(state.mapZoom) || 1) - next) > 0.01) {
+          state.mapZoom = next;
+          applyMapZoom();
+          updateMapSubtitle();
+        }
+      }
+    });
+
     document.getElementById("corridor-svg").addEventListener("click", (e) => {
+      if (suppressNextMapClick) {
+        suppressNextMapClick = false;
+        return;
+      }
       const pin = e.target.closest("[data-radar-route]");
       if (!pin) return;
       state.selectedRouteKey = pin.getAttribute("data-radar-route");
@@ -6603,6 +6875,9 @@ window.BAGUIO_MAP_ASSETS = {"light":"data:image/webp;base64,UklGRqofAABXRUJQVlA4
       }
       state.selectedRouteKey = rk;
       renderAll();
+      if (clickedRoute) {
+        centerMapOnRoute(clickedRoute, getRouteRadar(clickedRoute, getEffectiveNowMs()), true);
+      }
     });
 
     document.getElementById("map-callout").addEventListener("click", (e) => {
@@ -6627,8 +6902,13 @@ window.BAGUIO_MAP_ASSETS = {"light":"data:image/webp;base64,UklGRqofAABXRUJQVlA4
       }
       const card = e.target.closest("[data-route-key]");
       if (card) {
-        state.selectedRouteKey = card.getAttribute("data-route-key");
+        const rk = card.getAttribute("data-route-key");
+        state.selectedRouteKey = rk;
         renderAll();
+        const rObj = getRouteByKey(rk);
+        if (rObj) {
+          centerMapOnRoute(rObj, getRouteRadar(rObj, getEffectiveNowMs()), true);
+        }
         if (typeof global.innerWidth === "number" && global.innerWidth <= 920) {
           const dp = document.getElementById("detail-panel");
           if (dp && dp.scrollIntoView) dp.scrollIntoView({ behavior: "smooth", block: "start" });
