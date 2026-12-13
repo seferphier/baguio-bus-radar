@@ -502,6 +502,14 @@ input:focus-visible {
   flex-shrink: 0;
 }
 
+.upper-tile-origin {
+  font-size: 12px;
+  font-weight: 500;
+  line-height: 1.35;
+  color: var(--text-muted);
+  margin-top: 2px;
+}
+
 .status-pill {
   display: inline-flex;
   align-items: center;
@@ -1870,8 +1878,8 @@ input:focus-visible {
 
       <div class="header-controls">
         <div class="segmented" role="group" aria-label="Travel direction">
-          <button id="dir-to-baguio" type="button" class="seg-btn" aria-pressed="true">To Baguio Villa</button>
-          <button id="dir-from-baguio" type="button" class="seg-btn" aria-pressed="false">From Baguio Villa</button>
+          <button id="dir-to-baguio" type="button" class="seg-btn" aria-pressed="false">To Baguio Villa</button>
+          <button id="dir-from-baguio" type="button" class="seg-btn" aria-pressed="true">From Baguio Villa</button>
         </div>
 
         <button id="lang-toggle" type="button" class="icon-btn" aria-label="Switch language">繁體</button>
@@ -1908,7 +1916,7 @@ input:focus-visible {
 
     <section class="summary-strip" aria-label="Live radar status">
       <div class="summary-header-row">
-        <div id="next-up-label" class="next-up-label">Next to Upper Baguio Villa</div>
+        <div id="next-up-label" class="next-up-label">Next Departing Baguio Villa</div>
         <div class="status-meta">
           <span id="api-status-pill" class="status-pill off">
             <span class="dot" aria-hidden="true"></span>
@@ -3218,6 +3226,18 @@ window.BAGUIO_MAP_ASSETS = {"light":"data:image/webp;base64,UklGRqofAABXRUJQVlA4
     { id: "fam_hr42", keys: ["hr42_out"] },
   ];
 
+  function getRouteTargetStop(route) {
+    if (!route || !Array.isArray(route.stops) || route.stops.length === 0) return null;
+    if (route.direction === "to_baguio") {
+      const tgt = UPPER_BAGUIO_ARRIVAL_TARGETS.find((t) => t.key === route.key);
+      if (tgt) {
+        const upper = route.stops.find((s) => s.seq === tgt.upperSeq);
+        if (upper) return upper;
+      }
+    }
+    return route.stops[route.stops.length - 1];
+  }
+
   function pad2(n) {
     return n < 10 ? "0" + n : String(n);
   }
@@ -3511,16 +3531,24 @@ window.BAGUIO_MAP_ASSETS = {"light":"data:image/webp;base64,UklGRqofAABXRUJQVlA4
   }
 
   function estimateRemainingMin(route, fromStop, toStop, frac, etaToNextSec) {
-    const endStop = route.stops[route.stops.length - 1];
-    const startStop = route.stops[0];
+    const stops = route && Array.isArray(route.stops) ? route.stops : [];
+    const endStop = stops[stops.length - 1];
+    const startStop = stops[0];
     if (!endStop) return null;
+    const targetStop = getRouteTargetStop(route) || endStop;
+    const destStop = toStop && targetStop && toStop.seq > targetStop.seq ? endStop : targetStop;
+    if (toStop && typeof etaToNextSec === "number" && Number.isFinite(etaToNextSec)) {
+      const remAfterTo = Math.max(0, destStop.offsetMin - toStop.offsetMin);
+      const est = Math.round(etaToNextSec / 60 + remAfterTo);
+      return !fromStop ? Math.max(1, est) : Math.max(0, est);
+    }
     if (!fromStop && toStop) {
-      const rem = (endStop.offsetMin - toStop.offsetMin) + Math.round((etaToNextSec || 0) / 60);
+      const rem = (destStop.offsetMin - toStop.offsetMin) + Math.round((etaToNextSec || 0) / 60);
       return Math.max(1, Math.round(rem));
     }
     const curOff = fromStop.offsetMin + frac * ((toStop ? toStop.offsetMin : fromStop.offsetMin) - fromStop.offsetMin);
-    const rem = endStop.offsetMin - curOff;
-    if (rem <= 0 && startStop && endStop.offsetMin === startStop.offsetMin) return 1;
+    const rem = destStop.offsetMin - curOff;
+    if (rem <= 0 && startStop && destStop.offsetMin === startStop.offsetMin) return 1;
     return Math.max(1, Math.round(rem));
   }
 
@@ -3554,6 +3582,8 @@ window.BAGUIO_MAP_ASSETS = {"light":"data:image/webp;base64,UklGRqofAABXRUJQVlA4
 
     // Case 1: HR42 Scheduled Residents' Shuttle (+ manual check-in sightings)
     if (route.type === "scheduled_hr42") {
+      const hrTarget = getRouteTargetStop(route) || route.stops[route.stops.length - 1];
+      const hrTargetDur = hrTarget && typeof hrTarget.offsetMin === "number" ? hrTarget.offsetMin : route.durationMin;
       const logs = Array.isArray(manualLogs) ? manualLogs : [];
       const activeLog = logs.find(
         (l) =>
@@ -3589,7 +3619,7 @@ window.BAGUIO_MAP_ASSETS = {"light":"data:image/webp;base64,UklGRqofAABXRUJQVlA4
           fromStop: fStop,
           toStop: tStop,
           etaToNextMin: Math.max(1, Math.round(tStop.offsetMin - targetOff)),
-          etaToEndMin: Math.max(1, Math.round(route.durationMin - elapsedMin)),
+          etaToEndMin: Math.max(1, Math.round(hrTargetDur - elapsedMin)),
           lat: interp.lat,
           lng: interp.lng,
           routeProgress: interp.routeProgress,
@@ -3623,7 +3653,7 @@ window.BAGUIO_MAP_ASSETS = {"light":"data:image/webp;base64,UklGRqofAABXRUJQVlA4
             fromStop: fStop,
             toStop: tStop,
             etaToNextMin: Math.max(1, Math.round(tStop.offsetMin - targetOff)),
-            etaToEndMin: Math.max(1, Math.round(route.durationMin - elapsedMin)),
+            etaToEndMin: Math.max(1, Math.round(hrTargetDur - elapsedMin)),
             lat: interp.lat,
             lng: interp.lng,
             routeProgress: interp.routeProgress,
@@ -3708,7 +3738,7 @@ window.BAGUIO_MAP_ASSETS = {"light":"data:image/webp;base64,UklGRqofAABXRUJQVlA4
                 fromStop: s,
                 toStop: nextS,
                 etaToNextMin: le[0].diffMin,
-                etaToEndMin: estimateRemainingMin(route, s, nextS, 0.06, le[0].diffSec),
+                etaToEndMin: estimateRemainingMin(route, null, s, 0, le[0].diffSec),
                 lat: interp.lat,
                 lng: interp.lng,
                 routeProgress: interp.routeProgress,
@@ -3766,9 +3796,42 @@ window.BAGUIO_MAP_ASSETS = {"light":"data:image/webp;base64,UklGRqofAABXRUJQVlA4
             const isWavefront = !prevLe[0] || le[0].targetMs < prevLe[0].targetMs - 90000;
             if (isWavefront) {
               const segSec = Math.max(90, (s.offsetMin - prevStop.offsetMin) * 60);
-              const frac = clamp(1 - le[0].diffSec / segSec, 0.1, 0.92);
-              const interp = interpolateAlongStops(route, prevStop.seq, s.seq, frac);
-              const justDeparted = i === 1 && sampledStops[0].seq === 1;
+              let placeFrom = prevStop;
+              let placeTo = s;
+              let placeFrac = clamp(1 - le[0].diffSec / segSec, 0.1, 0.92);
+              let justDeparted = i === 1 && sampledStops[0].seq === 1;
+              let etaToNextMin = le[0].diffMin;
+
+              if (!prevLe[0] && le[0].diffSec > segSec * 1.25 && route.stops.length >= 2) {
+                const rawEstOff = s.offsetMin - le[0].diffSec / 60;
+                const minOff = route.stops[0].offsetMin;
+                const estOff = clamp(rawEstOff, minOff, s.offsetMin);
+                if (estOff <= minOff + 1 && route.stops[0].seq === 1) {
+                  placeFrom = route.stops[0];
+                  placeTo = route.stops[1];
+                  placeFrac = 0.08;
+                  justDeparted = true;
+                  etaToNextMin = Math.max(1, Math.round(route.stops[1].offsetMin - estOff));
+                } else {
+                  for (let k = 0; k < route.stops.length - 1; k++) {
+                    const a = route.stops[k];
+                    const b = route.stops[k + 1];
+                    if (estOff <= b.offsetMin || b.seq === s.seq) {
+                      placeFrom = a;
+                      placeTo = b;
+                      const span = Math.max(0.5, b.offsetMin - a.offsetMin);
+                      placeFrac = clamp((estOff - a.offsetMin) / span, 0.08, 0.92);
+                      justDeparted = a.seq === 1 && placeFrac <= 0.35;
+                      if (b.seq !== s.seq) {
+                        etaToNextMin = Math.max(1, Math.round(b.offsetMin - estOff));
+                      }
+                      break;
+                    }
+                  }
+                }
+              }
+
+              const interp = interpolateAlongStops(route, placeFrom.seq, placeTo.seq, placeFrac);
               const estDepMs = le[0].targetMs - (s.offsetMin - sampledStops[0].offsetMin) * 60000;
               vehicles.push({
                 id: `${route.key}_v_${s.seq}`,
@@ -3776,10 +3839,10 @@ window.BAGUIO_MAP_ASSETS = {"light":"data:image/webp;base64,UklGRqofAABXRUJQVlA4
                 status: justDeparted ? "just_departed" : "moving",
                 justDeparted,
                 isEstimated: false,
-                fromStop: prevStop,
-                toStop: s,
-                etaToNextMin: le[0].diffMin,
-                etaToEndMin: estimateRemainingMin(route, prevStop, s, frac, le[0].diffSec),
+                fromStop: placeFrom,
+                toStop: placeTo,
+                etaToNextMin,
+                etaToEndMin: estimateRemainingMin(route, placeFrom, s, placeFrac, le[0].diffSec),
                 lat: interp.lat,
                 lng: interp.lng,
                 routeProgress: interp.routeProgress,
@@ -3794,7 +3857,7 @@ window.BAGUIO_MAP_ASSETS = {"light":"data:image/webp;base64,UklGRqofAABXRUJQVlA4
                 le[1].diffSec <= segSec &&
                 le[1].targetMs - le[0].targetMs >= 120000
               ) {
-                const frac2 = clamp(1 - le[1].diffSec / segSec, 0.08, Math.max(0.08, frac - 0.15));
+                const frac2 = clamp(1 - le[1].diffSec / segSec, 0.08, Math.max(0.08, placeFrac - 0.15));
                 const interp2 = interpolateAlongStops(route, prevStop.seq, s.seq, frac2);
                 const estDep2 = le[1].targetMs - (s.offsetMin - sampledStops[0].offsetMin) * 60000;
                 vehicles.push({
@@ -3889,6 +3952,29 @@ window.BAGUIO_MAP_ASSETS = {"light":"data:image/webp;base64,UklGRqofAABXRUJQVlA4
 
     // Lead bus (closest to destination) first
     vehicles.sort((a, b) => b.routeProgress - a.routeProgress);
+
+    // Reconcile moving vehicles against direct live GPS ETAs at the route target stop so tile & map match 1:1
+    if (route.type !== "scheduled_hr42") {
+      const targetStop = getRouteTargetStop(route);
+      const targetLiveEtas =
+        targetStop && Array.isArray(sampledStopEtas[targetStop.seq])
+          ? sampledStopEtas[targetStop.seq].filter((e) => !e.isSched)
+          : [];
+      if (targetStop && targetLiveEtas.length > 0) {
+        const eligible = vehicles.filter((v) => !v.fromStop || v.fromStop.seq < targetStop.seq);
+        const count = Math.min(eligible.length, targetLiveEtas.length);
+        for (let k = 0; k < count; k++) {
+          const v = eligible[k];
+          const te = targetLiveEtas[k];
+          const nextWaitSec = (v.etaToNextMin || 0) * 60;
+          if (!v.toStop || v.toStop.seq >= targetStop.seq || te.diffSec >= Math.max(0, nextWaitSec - 90)) {
+            v.etaToEndMin = Math.round(te.diffSec / 60);
+            v.etaToEndMs = te.targetMs;
+            v.etaFromDirectGps = true;
+          }
+        }
+      }
+    }
 
     return {
       routeKey: route.key,
@@ -4727,6 +4813,7 @@ window.BAGUIO_MAP_ASSETS = {"light":"data:image/webp;base64,UklGRqofAABXRUJQVlA4
   const ScheduleEngine = {
     UPPER_BAGUIO_ARRIVAL_TARGETS,
     FROM_BAGUIO_DEPARTURE_FAMILIES,
+    getRouteTargetStop,
     getHktParts,
     parseHm,
     formatMinToHm,
@@ -4817,6 +4904,8 @@ window.BAGUIO_MAP_ASSETS = {"light":"data:image/webp;base64,UklGRqofAABXRUJQVlA4
       dismiss: "Dismiss",
       mapTitle: "Live Minibus Radar · 28 · 28M · 8/8X · HR42",
       mapSubCount: (m, w) => `${m} moving · ${w} waiting at terminus · Click any pin`,
+      mapSubInbound: (m, w) => `${m} moving (min to Baguio) · ${w} at terminus`,
+      mapSubOutbound: (m, w) => `${m} en route (→ dest.) · ${w} next from Baguio`,
       mapIsland: "HK Island",
       mapCross: "Cross-Harbour",
       mapZoomFit: "Fit",
@@ -4916,6 +5005,8 @@ window.BAGUIO_MAP_ASSETS = {"light":"data:image/webp;base64,UklGRqofAABXRUJQVlA4
       dismiss: "關閉",
       mapTitle: "實時小巴位置雷達 · 28 · 28M · 8/8X · HR42",
       mapSubCount: (m, w) => `${m} 輛行駛中 · ${w} 班總站候客 · 點擊地圖圖標查看`,
+      mapSubInbound: (m, w) => `${m} 輛行駛中(抵碧瑤分鐘) · ${w} 班總站候客`,
+      mapSubOutbound: (m, w) => `${m} 輛往市區(→終點) · ${w} 班待由碧瑤開出`,
       mapIsland: "港島西/南區",
       mapCross: "過海線 (971)",
       mapZoomFit: "全覽",
@@ -5001,9 +5092,9 @@ window.BAGUIO_MAP_ASSETS = {"light":"data:image/webp;base64,UklGRqofAABXRUJQVlA4
   const state = {
     lang: loadStorage("bv_lang", "en"),
     theme: loadStorage("bv_theme", prefersDark ? "dark" : "light"),
-    direction: loadStorage("bv_dir", "to_baguio"),
+    direction: "from_baguio",
     activeCategory: "all",
-    selectedRouteKey: "28_in",
+    selectedRouteKey: "28s_out",
     mapRegion: "island", // "island" | "cross"
     mapZoom: getDefaultMapZoom(),
     mapZoomUserSet: false,
@@ -5334,12 +5425,24 @@ window.BAGUIO_MAP_ASSETS = {"light":"data:image/webp;base64,UklGRqofAABXRUJQVlA4
 
     // Index all GMB (routeId, routeSeq, stopSeq) mapped to a route key
     const gmbLookup = new Map(); // `${routeId}::${routeSeq}::${stopSeq}` -> [{ routeKey, stopSeq }]
+    const gmbTargetsByStopId = new Map(); // String(stopId) -> [{ routeKey, stopSeq }]
     const registerGmb = (route, seq) => {
       const key = `${route.routeId}::${route.routeSeq}::${seq}`;
       if (!gmbLookup.has(key)) gmbLookup.set(key, []);
       const targets = gmbLookup.get(key);
       if (!targets.some((x) => x.routeKey === route.key && x.stopSeq === seq)) {
         targets.push({ routeKey: route.key, stopSeq: seq });
+      }
+      const stObj =
+        (route.stops && route.stops.find((x) => x.seq === seq)) ||
+        (route.key === "28m_in" ? PRE_LOOP_28M_STOPS.find((x) => x.seq === seq) : null);
+      if (stObj && stObj.id) {
+        const sid = String(stObj.id);
+        if (!gmbTargetsByStopId.has(sid)) gmbTargetsByStopId.set(sid, []);
+        const sidTargets = gmbTargetsByStopId.get(sid);
+        if (!sidTargets.some((x) => x.routeKey === route.key && x.stopSeq === seq)) {
+          sidTargets.push({ routeKey: route.key, stopSeq: seq });
+        }
       }
     };
 
@@ -5355,6 +5458,12 @@ window.BAGUIO_MAP_ASSETS = {"light":"data:image/webp;base64,UklGRqofAABXRUJQVlA4
     for (const tgt of UPPER_BAGUIO_ARRIVAL_TARGETS) {
       const ur = getRouteByKey(tgt.key);
       if (ur && ur.type === "gmb") registerGmb(ur, tgt.upperSeq);
+    }
+    for (const fam of FROM_BAGUIO_DEPARTURE_FAMILIES) {
+      for (const fKey of fam.keys) {
+        const fr = getRouteByKey(fKey);
+        if (fr && fr.type === "gmb" && fr.stops[0]) registerGmb(fr, fr.stops[0].seq);
+      }
     }
 
     const collectStopIds = (routes) => {
@@ -5399,6 +5508,7 @@ window.BAGUIO_MAP_ASSETS = {"light":"data:image/webp;base64,UklGRqofAABXRUJQVlA4
     const ingestGmbStopJson = (stopId, json) => {
       const entries = json && Array.isArray(json.data) ? json.data : [];
       const fetchNowMs = Date.now();
+      const seenTargets = new Set();
       for (const entry of entries) {
         const k = `${entry.route_id}::${entry.route_seq}::${entry.stop_seq}`;
         const targets = gmbLookup.get(k);
@@ -5412,6 +5522,20 @@ window.BAGUIO_MAP_ASSETS = {"light":"data:image/webp;base64,UklGRqofAABXRUJQVlA4
           state.routeDataTimestamp[tgt.routeKey] = Math.max(state.routeDataTimestamp[tgt.routeKey] || 0, tsMs);
           state.routeFetchStatus[tgt.routeKey] = "ok";
           gmbRoutesFetched.add(tgt.routeKey);
+          seenTargets.add(`${tgt.routeKey}::${tgt.stopSeq}`);
+        }
+      }
+      const expectedTargets = gmbTargetsByStopId.get(String(stopId)) || [];
+      for (const tgt of expectedTargets) {
+        const tk = `${tgt.routeKey}::${tgt.stopSeq}`;
+        if (!seenTargets.has(tk)) {
+          if (!state.stopEtaCache[tgt.routeKey]) state.stopEtaCache[tgt.routeKey] = {};
+          state.stopEtaCache[tgt.routeKey][tgt.stopSeq] = [];
+          if (entries.length > 0 || (json && json.data)) {
+            state.routeDataTimestamp[tgt.routeKey] = Math.max(state.routeDataTimestamp[tgt.routeKey] || 0, fetchNowMs);
+            state.routeFetchStatus[tgt.routeKey] = "ok";
+            gmbRoutesFetched.add(tgt.routeKey);
+          }
         }
       }
     };
@@ -5479,6 +5603,7 @@ window.BAGUIO_MAP_ASSETS = {"light":"data:image/webp;base64,UklGRqofAABXRUJQVlA4
     const w1Set = new Set(w1.gmbStopIds);
     w1Set.add("20014524");
     w1Set.add("20011352");
+    w1Set.add("20011281");
     const w1GmbStopIds = Array.from(w1Set);
     const w1CtbSet = new Set(w1.ctbPairs.map((p) => `${p.code}::${p.stopId}`));
 
@@ -5598,11 +5723,16 @@ window.BAGUIO_MAP_ASSETS = {"light":"data:image/webp;base64,UklGRqofAABXRUJQVlA4
     const t = I18N[lang];
     const destStop = route.stops[route.stops.length - 1];
     const destShort = destStop ? (lang === "tc" ? destStop.shortTc : destStop.shortEn) : "";
-    const etaWin = v.etaToEndMin !== null
-      ? formatEtaWindow(v.etaToEndMin, v.isEstimated ? "scheduled_est" : "live_gps", lang)
-      : "";
+    let etaWin = "";
+    if (typeof v.etaToEndMin === "number") {
+      if (!v.isEstimated) {
+        etaWin = v.etaToEndMin <= 0 ? t.due : `${v.etaToEndMin} ${t.min}`;
+      } else {
+        etaWin = formatEtaWindow(v.etaToEndMin, "scheduled_est", lang);
+      }
+    }
     const etaTail = etaWin
-      ? ` · ~${etaWin} ${route.direction === "to_baguio" ? t.toBaguioShort : t.toEnd}`
+      ? ` · ${v.isEstimated ? "~" : ""}${etaWin} ${route.direction === "to_baguio" ? t.toBaguioShort : t.toEnd}`
       : "";
     if (v.status === "approaching" && v.toStop) {
       const toNm = lang === "tc" ? v.toStop.shortTc : v.toStop.shortEn;
@@ -5694,12 +5824,16 @@ window.BAGUIO_MAP_ASSETS = {"light":"data:image/webp;base64,UklGRqofAABXRUJQVlA4
 
         let etaMain = "";
         if (isSoon) {
-          const nextPat = !c.isLive ? computeDeparturePatterns(activeLogs, c.routeKey) : null;
-          const spreadMin =
-            nextPat && nextPat.count >= 2 && nextPat.avgDriftMin !== null && Math.abs(nextPat.avgDriftMin) >= 2
-              ? Math.min(2, nextPat.earlyPct >= 50 ? 2 : 1)
-              : 0;
-          etaMain = formatEtaWindow(c.diffMin, c.source, state.lang, spreadMin);
+          if (c.source === "live_gps") {
+            etaMain = c.diffMin <= 0 ? t.due : `${c.diffMin} ${t.min}`;
+          } else {
+            const nextPat = !c.isLive ? computeDeparturePatterns(activeLogs, c.routeKey) : null;
+            const spreadMin =
+              nextPat && nextPat.count >= 2 && nextPat.avgDriftMin !== null && Math.abs(nextPat.avgDriftMin) >= 2
+                ? Math.min(2, nextPat.earlyPct >= 50 ? 2 : 1)
+                : 0;
+            etaMain = formatEtaWindow(c.diffMin, c.source, state.lang, spreadMin);
+          }
         } else {
           const dLbl =
             c.dayDelta === 0
@@ -5726,43 +5860,53 @@ window.BAGUIO_MAP_ASSETS = {"light":"data:image/webp;base64,UklGRqofAABXRUJQVlA4
         const stopObj = isOutbound ? c.originStop : c.upperStop;
         const stopLbl = state.lang === "tc" ? stopObj.shortTc : stopObj.shortEn;
         const clockLine = isSoon
-          ? `${hmStr} HKT · ${stopLbl}`
+          ? (isOutbound
+            ? (state.lang === "tc" ? `${hmStr} 由${stopLbl}開出` : `Dep. ${stopLbl} · ${hmStr}`)
+            : (state.lang === "tc" ? `約 ${hmStr} 抵${stopLbl}` : `Arr. ${stopLbl} · ${hmStr}`))
           : `${stopLbl} · ${formatDurationUntil(c.diffMin, state.lang)}`;
 
+        let originHintHtml = "";
         let locHtml = `<div class="upper-tile-loc muted"><span>${state.lang === "tc" ? "下班總站開出" : "Next scheduled trip"}</span></div>`;
-        if (isSoon && rad && Array.isArray(rad.vehicles) && rad.vehicles.length > 0) {
-          const veh = isOutbound
-            ? rad.vehicles[rad.vehicles.length - 1]
-            : (rad.vehicles.find((v) => !v.fromStop || v.fromStop.seq < c.upperStop.seq) || rad.vehicles[0]);
+        if (isSoon && isOutbound) {
+          const dotBg = route ? route.accentHex : "var(--brand)";
+          if (c.source === "live_gps" && c.diffMin <= 1) {
+            const txt = state.lang === "tc" ? `正於${stopLbl}上客 / 開出` : `Boarding / leaving ${stopLbl}`;
+            locHtml = `<div class="upper-tile-loc"><span class="upper-tile-dot" style="background:${dotBg}"></span><span>${txt}</span></div>`;
+          } else if (c.source === "live_gps") {
+            const txt = state.lang === "tc" ? `即將由${stopLbl}開出` : `At / approaching ${stopLbl}`;
+            locHtml = `<div class="upper-tile-loc"><span class="upper-tile-dot" style="background:${dotBg}"></span><span>${txt}</span></div>`;
+          } else {
+            const waitTxt = state.lang === "tc" ? `總站候車 (${stopLbl})` : `Waiting at ${stopLbl}`;
+            locHtml = `<div class="upper-tile-loc muted"><span>${waitTxt}</span></div>`;
+          }
+        } else if (isSoon && rad && Array.isArray(rad.vehicles) && rad.vehicles.length > 0) {
+          const veh =
+            rad.vehicles.find((v) => !v.fromStop || v.fromStop.seq < c.upperStop.seq) || rad.vehicles[0];
           let locTxt = "";
           if (veh.fromStop && veh.toStop && veh.fromStop.seq !== veh.toStop.seq) {
             locTxt = state.lang === "tc"
               ? `${veh.fromStop.shortTc} → ${veh.toStop.shortTc}`
               : `${veh.fromStop.shortEn} → ${veh.toStop.shortEn}`;
-          } else if (isOutbound && veh.fromStop && veh.toStop && veh.fromStop.seq === veh.toStop.seq) {
-            locTxt = state.lang === "tc"
-              ? `剛由${stopLbl}開出`
-              : `${t.justLeft} ${stopLbl}`;
           } else if (veh.toStop) {
             locTxt = state.lang === "tc"
               ? `駛近 ${veh.toStop.shortTc}`
               : `Approaching ${veh.toStop.shortEn}`;
-          } else if (isOutbound && route && route.stops && route.stops.length > 0) {
-            const dest = route.stops[route.stops.length - 1];
-            const destLbl = state.lang === "tc" ? dest.shortTc : dest.shortEn;
-            locTxt = `${t.headedTo} ${destLbl}`;
           } else {
             locTxt = state.lang === "tc" ? "正前往碧瑤灣" : "En route to Baguio";
           }
           const dotBg = route ? route.accentHex : "var(--brand)";
           locHtml = `<div class="upper-tile-loc"><span class="upper-tile-dot" style="background:${dotBg}"></span><span>${locTxt}</span></div>`;
-        } else if (isSoon && (isOutbound || (route && route.stops && route.stops[0]))) {
-          const originShort = isOutbound
-            ? stopLbl
-            : (state.lang === "tc" ? route.stops[0].shortTc : route.stops[0].shortEn);
-          const waitTxt = isOutbound
-            ? (state.lang === "tc" ? `總站候車 (${originShort})` : `Waiting at ${originShort}`)
-            : (state.lang === "tc" ? `總站候車 (${originShort})` : `At ${originShort} (terminus)`);
+
+          if (route && route.stops[0] && route.stops[0].seq === 1 && rad.terminusNext && rad.terminusNext.diffMin <= 30) {
+            const termShort = state.lang === "tc" ? route.stops[0].shortTc : route.stops[0].shortEn;
+            const hintTxt = rad.terminusNext.diffMin <= 1
+              ? (state.lang === "tc" ? `${termShort}開：即將 (${rad.terminusNext.scheduledHm})` : `From ${termShort}: Now (${rad.terminusNext.scheduledHm})`)
+              : (state.lang === "tc" ? `${termShort}開：${rad.terminusNext.scheduledHm} (${rad.terminusNext.diffMin}分)` : `From ${termShort}: ${rad.terminusNext.scheduledHm} (${rad.terminusNext.diffMin}m)`);
+            originHintHtml = `<div class="upper-tile-origin tabular">${hintTxt}</div>`;
+          }
+        } else if (isSoon && route && route.stops && route.stops[0]) {
+          const originShort = state.lang === "tc" ? route.stops[0].shortTc : route.stops[0].shortEn;
+          const waitTxt = state.lang === "tc" ? `總站候車 (${originShort})` : `At ${originShort} (terminus)`;
           locHtml = `<div class="upper-tile-loc muted"><span>${waitTxt}</span></div>`;
         }
 
@@ -5776,6 +5920,7 @@ window.BAGUIO_MAP_ASSETS = {"light":"data:image/webp;base64,UklGRqofAABXRUJQVlA4
             <div class="upper-tile-eta tabular">${etaMain}</div>
             <div class="upper-tile-clock tabular">${clockLine}</div>
             ${locHtml}
+            ${originHintHtml}
           </button>
         `;
       }).join("");
@@ -5860,7 +6005,10 @@ window.BAGUIO_MAP_ASSETS = {"light":"data:image/webp;base64,UklGRqofAABXRUJQVlA4
     const w = state.lastMapCounts ? state.lastMapCounts.waiting : 0;
     const el = document.getElementById("map-panel-sub");
     if (!el) return;
-    const base = t.mapSubCount(m, w);
+    const subFn = state.direction === "from_baguio" && t.mapSubOutbound
+      ? t.mapSubOutbound
+      : (t.mapSubInbound || t.mapSubCount);
+    const base = subFn(m, w);
     el.textContent = (Number(state.mapZoom) || 1) > 1.01 ? `${base} · ${t.mapSwipeHint}` : base;
   }
 
@@ -5964,11 +6112,28 @@ window.BAGUIO_MAP_ASSETS = {"light":"data:image/webp;base64,UklGRqofAABXRUJQVlA4
 
     document.getElementById("map-panel-title").textContent = t.mapTitle;
 
+    let outboundTermKeys = null;
+    if (state.direction === "from_baguio") {
+      const outRadarByKey = {};
+      mapRoutes.forEach((mr, i) => { outRadarByKey[mr.key] = mapRadars[i]; });
+      const outRes = computeNextFromBaguio(DATA.ROUTES, outRadarByKey, refMs, state.isPublicHoliday);
+      outboundTermKeys = new Set(outRes.departures.map((d) => d.routeKey));
+      if (mapSelRoute) outboundTermKeys.add(mapSelRoute.key);
+    }
+
     let totalMoving = 0;
     let totalWaiting = 0;
-    mapRadars.forEach((rad) => {
+    mapRoutes.forEach((r, idx) => {
+      const rad = mapRadars[idx];
       totalMoving += rad.vehicles.length;
-      if (rad.terminusNext) totalWaiting += 1;
+      const showTerm = Boolean(
+        rad.terminusNext &&
+        rad.terminusNext.diffMin <= 60 &&
+        r.stops[0] &&
+        (!outboundTermKeys || outboundTermKeys.has(r.key)) &&
+        !rad.vehicles.some((v) => v.routeProgress < 0.08)
+      );
+      if (showTerm) totalWaiting += 1;
     });
     updateMapSubtitle(totalMoving, totalWaiting);
 
@@ -6065,8 +6230,11 @@ window.BAGUIO_MAP_ASSETS = {"light":"data:image/webp;base64,UklGRqofAABXRUJQVlA4
       if (rad.vehicles.length > 0) {
         rad.vehicles.forEach((v, vIdx) => {
           const pt = projectHeroCoord(v.lat, v.lng);
-          const etaTag = v.etaToEndMin !== null ? `${v.etaToEndMin}m` : "";
-          const pillText = etaTag ? `${r.badgeText} · ${etaTag}` : r.badgeText;
+          const etaTag = v.etaToEndMin !== null
+            ? (v.etaToEndMin <= 0 ? (state.lang === "tc" ? "即將" : "Due") : `${v.etaToEndMin}m`)
+            : "";
+          const sep = r.direction === "from_baguio" ? " → " : " · ";
+          const pillText = etaTag ? `${r.badgeText}${sep}${etaTag}` : r.badgeText;
           const w = Math.max(48, pillText.length * 7.8 + 15);
           rawPins.push({
             id: `${r.key}_v_${vIdx}`,
@@ -6085,10 +6253,21 @@ window.BAGUIO_MAP_ASSETS = {"light":"data:image/webp;base64,UklGRqofAABXRUJQVlA4
             isSel,
           });
         });
-      } else if (rad.terminusNext && r.stops[0]) {
+      }
+
+      const showTermPin = Boolean(
+        rad.terminusNext &&
+        rad.terminusNext.diffMin <= 60 &&
+        r.stops[0] &&
+        (!outboundTermKeys || outboundTermKeys.has(r.key)) &&
+        !rad.vehicles.some((v) => v.routeProgress < 0.08)
+      );
+      if (showTermPin) {
         const s0 = r.stops[0];
         const pt = projectHeroCoord(s0.lat, s0.lng);
-        const etaTag = rad.terminusNext.scheduledHm;
+        const etaTag = rad.terminusNext.diffMin <= 1
+          ? (state.lang === "tc" ? "即開" : "Now")
+          : rad.terminusNext.scheduledHm;
         const pillText = etaTag ? `${r.badgeText} · ${etaTag}` : r.badgeText;
         const w = Math.max(48, pillText.length * 7.8 + 15);
         rawPins.push({
@@ -6698,7 +6877,6 @@ window.BAGUIO_MAP_ASSETS = {"light":"data:image/webp;base64,UklGRqofAABXRUJQVlA4
       state.direction = "to_baguio";
       state.selectedRouteKey = "28_in";
       state.mapRegion = "island";
-      saveStorage("bv_dir", state.direction);
       renderAll();
       fetchAllRadarData();
     });
@@ -6706,9 +6884,8 @@ window.BAGUIO_MAP_ASSETS = {"light":"data:image/webp;base64,UklGRqofAABXRUJQVlA4
     document.getElementById("dir-from-baguio").addEventListener("click", () => {
       if (state.direction === "from_baguio") return;
       state.direction = "from_baguio";
-      state.selectedRouteKey = "8x_out";
+      state.selectedRouteKey = "28s_out";
       state.mapRegion = "island";
-      saveStorage("bv_dir", state.direction);
       renderAll();
       fetchAllRadarData();
     });
@@ -6871,7 +7048,6 @@ window.BAGUIO_MAP_ASSETS = {"light":"data:image/webp;base64,UklGRqofAABXRUJQVlA4
       const clickedRoute = getRouteByKey(rk);
       if (clickedRoute && state.direction !== clickedRoute.direction) {
         state.direction = clickedRoute.direction;
-        saveStorage("bv_dir", state.direction);
       }
       state.selectedRouteKey = rk;
       renderAll();
@@ -6953,8 +7129,11 @@ window.BAGUIO_MAP_ASSETS = {"light":"data:image/webp;base64,UklGRqofAABXRUJQVlA4
         pool.push(r);
       }
     }
-    for (const tgt of UPPER_BAGUIO_ARRIVAL_TARGETS) {
-      const r = getRouteByKey(tgt.key);
+    const summaryKeys = state.direction === "from_baguio"
+      ? FROM_BAGUIO_DEPARTURE_FAMILIES.flatMap((f) => f.keys)
+      : UPPER_BAGUIO_ARRIVAL_TARGETS.map((tgt) => tgt.key);
+    for (const rKey of summaryKeys) {
+      const r = getRouteByKey(rKey);
       if (r && r.type !== "scheduled_hr42" && !seen.has(r.key)) {
         seen.add(r.key);
         pool.push(r);
