@@ -437,6 +437,16 @@ input:focus-visible {
   opacity: 0.72;
 }
 
+.upper-arrival-tile.is-unconfirmed {
+  border-style: dashed;
+  opacity: 0.84;
+}
+
+.upper-arrival-tile.is-unconfirmed .upper-tile-eta {
+  color: var(--text-muted);
+  font-size: 16px;
+}
+
 .upper-tile-top {
   display: flex;
   align-items: center;
@@ -3478,7 +3488,7 @@ window.BAGUIO_MAP_ASSETS = {"light":"data:image/webp;base64,UklGRqofAABXRUJQVlA4
     if (!item) return false;
     const en = item.remarks_en || item.rmk_en || "";
     const tc = item.remarks_tc || item.rmk_tc || "";
-    return /scheduled/i.test(en) || tc.includes("未開出");
+    return /scheduled/i.test(en) || tc.includes("未開出") || tc.includes("預定") || tc.includes("預報");
   }
 
   function parseCitybusEtaResponse(json, ctbDir, nowMs) {
@@ -4050,7 +4060,8 @@ window.BAGUIO_MAP_ASSETS = {"light":"data:image/webp;base64,UklGRqofAABXRUJQVlA4
               }
 
               const interp = interpolateAlongStops(route, placeFrom.seq, placeTo.seq, placeFrac);
-              const estDepMs = le[0].targetMs - (s.offsetMin - sampledStops[0].offsetMin) * 60000;
+              const originOffset = route.stops[0] ? route.stops[0].offsetMin : 0;
+              const estDepMs = le[0].targetMs - (s.offsetMin - originOffset) * 60000;
               vehicles.push({
                 id: `${route.key}_v_${s.seq}`,
                 routeKey: route.key,
@@ -4064,8 +4075,8 @@ window.BAGUIO_MAP_ASSETS = {"light":"data:image/webp;base64,UklGRqofAABXRUJQVlA4
                 lat: interp.lat,
                 lng: interp.lng,
                 routeProgress: interp.routeProgress,
-                estDepartMs: sampledStops[0].seq === 1 ? estDepMs : null,
-                estDepartHm: sampledStops[0].seq === 1 ? getHktParts(estDepMs).hmStr : null,
+                estDepartMs: estDepMs,
+                estDepartHm: getHktParts(estDepMs).hmStr,
               });
 
               // Detect second closely-spaced bus in a long segment when prevStop has no live ETA
@@ -4077,7 +4088,7 @@ window.BAGUIO_MAP_ASSETS = {"light":"data:image/webp;base64,UklGRqofAABXRUJQVlA4
               ) {
                 const frac2 = clamp(1 - le[1].diffSec / segSec, 0.08, Math.max(0.08, placeFrac - 0.15));
                 const interp2 = interpolateAlongStops(route, prevStop.seq, s.seq, frac2);
-                const estDep2 = le[1].targetMs - (s.offsetMin - sampledStops[0].offsetMin) * 60000;
+                const estDep2 = le[1].targetMs - (s.offsetMin - originOffset) * 60000;
                 vehicles.push({
                   id: `${route.key}_v_${s.seq}_2`,
                   routeKey: route.key,
@@ -4091,8 +4102,8 @@ window.BAGUIO_MAP_ASSETS = {"light":"data:image/webp;base64,UklGRqofAABXRUJQVlA4
                   lat: interp2.lat,
                   lng: interp2.lng,
                   routeProgress: interp2.routeProgress,
-                  estDepartMs: sampledStops[0].seq === 1 ? estDep2 : null,
-                  estDepartHm: sampledStops[0].seq === 1 ? getHktParts(estDep2).hmStr : null,
+                  estDepartMs: estDep2,
+                  estDepartHm: getHktParts(estDep2).hmStr,
                 });
               }
             }
@@ -4145,7 +4156,8 @@ window.BAGUIO_MAP_ASSETS = {"light":"data:image/webp;base64,UklGRqofAABXRUJQVlA4
               const frac = clamp(1 - etas[0].diffSec / segSec, 0.1, 0.92);
               const interp = interpolateAlongStops(route, prevStop.seq, s.seq, frac);
               const justDeparted = i === 1 && sampledStops[0].seq === 1;
-              const estDepMs = etas[0].targetMs - (s.offsetMin - sampledStops[0].offsetMin) * 60000;
+              const originOffset = route.stops[0] ? route.stops[0].offsetMin : 0;
+              const estDepMs = etas[0].targetMs - (s.offsetMin - originOffset) * 60000;
               vehicles.push({
                 id: `${route.key}_v_${s.seq}`,
                 routeKey: route.key,
@@ -4159,8 +4171,8 @@ window.BAGUIO_MAP_ASSETS = {"light":"data:image/webp;base64,UklGRqofAABXRUJQVlA4
                 lat: interp.lat,
                 lng: interp.lng,
                 routeProgress: interp.routeProgress,
-                estDepartMs: sampledStops[0].seq === 1 ? estDepMs : null,
-                estDepartHm: sampledStops[0].seq === 1 ? getHktParts(estDepMs).hmStr : null,
+                estDepartMs: estDepMs,
+                estDepartHm: getHktParts(estDepMs).hmStr,
               });
             }
           }
@@ -4240,19 +4252,19 @@ window.BAGUIO_MAP_ASSETS = {"light":"data:image/webp;base64,UklGRqofAABXRUJQVlA4
     return best;
   }
 
-  // Detect terminus departures (when Scheduled trip leaves early/late or bus appears right after Stop #1)
+  // Detect terminus departures (when Scheduled trip leaves early/late or bus appears en route via live GPS)
   function detectDepartureEvents(route, prevSnapshot, curRadar, nowMs, existingLogs, isPublicHoliday) {
     const newEvents = [];
     const originSeq = route.stops[0] ? route.stops[0].seq : 1;
     const hasOrigin = originSeq === 1;
     const logs = Array.isArray(existingLogs) ? existingLogs : [];
 
-    const hasDupNear = (epochMs) =>
-      logs.some((l) => l.routeKey === route.key && Math.abs(l.actualEpochMs - epochMs) <= 300000) ||
-      newEvents.some((l) => l.routeKey === route.key && Math.abs(l.actualEpochMs - epochMs) <= 300000);
+    const hasDupNear = (epochMs, dedupWindowMs = 300000) =>
+      logs.some((l) => l.routeKey === route.key && Math.abs(l.actualEpochMs - epochMs) <= dedupWindowMs) ||
+      newEvents.some((l) => l.routeKey === route.key && Math.abs(l.actualEpochMs - epochMs) <= dedupWindowMs);
 
-    const recordCandidate = (actualMs, source, schedOverrideMs) => {
-      if (!actualMs || Number.isNaN(actualMs) || hasDupNear(actualMs)) return;
+    const recordCandidate = (actualMs, source, schedOverrideMs, dedupWindowMs = 300000, isFreshDeparture = true) => {
+      if (!actualMs || Number.isNaN(actualMs) || hasDupNear(actualMs, dedupWindowMs)) return;
       const nearest = findNearestScheduledSlot(route, actualMs, Boolean(isPublicHoliday));
       let schedMs = schedOverrideMs || (nearest ? nearest.slotEpoch : null);
       let schedHm = schedMs ? getHktParts(schedMs).hmStr : (nearest ? nearest.hhmm : null);
@@ -4269,31 +4281,48 @@ window.BAGUIO_MAP_ASSETS = {"light":"data:image/webp;base64,UklGRqofAABXRUJQVlA4
         scheduledHm: schedHm,
         driftMin,
         source,
+        isFreshDeparture: Boolean(isFreshDeparture),
       });
     };
 
-    if (route.type !== "scheduled_hr42" && hasOrigin) {
-      // Signal A: Terminus Scheduled time jumped forward >= 4 min or disappeared while a vehicle just launched
-      if (prevSnapshot && typeof prevSnapshot.terminusScheduledMs === "number") {
-        const prevMs = prevSnapshot.terminusScheduledMs;
-        const nextMs = curRadar.terminusNext ? curRadar.terminusNext.scheduledMs : null;
-        const jumped = nextMs !== null && nextMs - prevMs >= 240000;
-        const disappeared = nextMs === null && curRadar.vehicles.some((v) => v.justDeparted || v.routeProgress < 0.4);
-        const withinReasonableWindow = prevMs - nowMs <= 600000 && nowMs - prevMs <= 600000;
-        if ((jumped || disappeared) && withinReasonableWindow) {
-          recordCandidate(nowMs, "gps_inferred", prevMs);
+    if (route.type !== "scheduled_hr42") {
+      if (hasOrigin) {
+        // Signal A: Terminus Scheduled time jumped forward >= 4 min or disappeared while a vehicle just launched
+        if (prevSnapshot && typeof prevSnapshot.terminusScheduledMs === "number") {
+          const prevMs = prevSnapshot.terminusScheduledMs;
+          const nextMs = curRadar.terminusNext ? curRadar.terminusNext.scheduledMs : null;
+          const jumped = nextMs !== null && nextMs - prevMs >= 240000;
+          const disappeared = nextMs === null && curRadar.vehicles.some((v) => v.justDeparted || v.routeProgress < 0.4);
+          const withinReasonableWindow = prevMs - nowMs <= 600000 && nowMs - prevMs <= 600000;
+          if ((jumped || disappeared) && withinReasonableWindow) {
+            recordCandidate(nowMs, "gps_inferred", prevMs, 300000, true);
+          }
+        }
+
+        // Signal B: A justDeparted vehicle spotted past Stop #1 with estDepartMs in the past 6 minutes
+        for (const v of curRadar.vehicles) {
+          if (
+            v.justDeparted &&
+            typeof v.estDepartMs === "number" &&
+            nowMs - v.estDepartMs >= -60000 &&
+            nowMs - v.estDepartMs <= 360000
+          ) {
+            recordCandidate(v.estDepartMs, "gps_inferred", null, 300000, true);
+          }
         }
       }
 
-      // Signal B: A justDeparted vehicle spotted past Stop #1 with estDepartMs in the past 6 minutes
+      // Signal C: Active live GPS moving vehicle on any GPS route (including circular 28M from seq 6)
       for (const v of curRadar.vehicles) {
         if (
-          v.justDeparted &&
-          typeof v.estDepartMs === "number" &&
-          nowMs - v.estDepartMs >= -60000 &&
-          nowMs - v.estDepartMs <= 360000
+          !v.isEstimated &&
+          (v.status === "just_departed" || v.status === "moving") &&
+          typeof v.estDepartMs === "number"
         ) {
-          recordCandidate(v.estDepartMs, "gps_inferred", null);
+          const maxLookbackMs = Math.max(8, Math.min(45, (route.durationMin || 25) + 6)) * 60000;
+          if (nowMs - v.estDepartMs >= -60000 && nowMs - v.estDepartMs <= maxLookbackMs) {
+            recordCandidate(v.estDepartMs, "gps_inferred", null, 480000, false);
+          }
         }
       }
     }
@@ -4479,6 +4508,13 @@ window.BAGUIO_MAP_ASSETS = {"light":"data:image/webp;base64,UklGRqofAABXRUJQVlA4
     return out;
   }
 
+  function getCandidatePriorityTier(c) {
+    if (!c || c.dayDelta > 0 || (typeof c.diffMin === "number" && c.diffMin > 90)) return 3;
+    if (c.source === "live_gps" || c.source === "manual_spotted") return 0;
+    if (c.source === "scheduled_api" || (c.source === "terminus_waiting" && !c.isEstimated)) return 1;
+    return 2;
+  }
+
   // Compute next bus arriving specifically at Upper Baguio Villa across 28, 8X, HR42, and 28M only
   function computeNextToUpperBaguio(allRoutes, radarByKey, nowMs, isPublicHoliday) {
     const refMs = typeof nowMs === "number" ? nowMs : Date.now();
@@ -4492,6 +4528,10 @@ window.BAGUIO_MAP_ASSETS = {"light":"data:image/webp;base64,UklGRqofAABXRUJQVlA4
       const rad = radarByKey && radarByKey[target.key] ? radarByKey[target.key] : null;
       const sampledEtas = rad && rad.sampledStopEtas ? rad.sampledStopEtas[target.upperSeq] : null;
       const directEtas = Array.isArray(sampledEtas) ? sampledEtas : [];
+      const apiAnswered = Boolean(
+        Array.isArray(sampledEtas) ||
+        (rad && rad.sampledStopEtas && Object.keys(rad.sampledStopEtas).length > 0)
+      );
 
       let chosen = null;
 
@@ -4609,6 +4649,7 @@ window.BAGUIO_MAP_ASSETS = {"light":"data:image/webp;base64,UklGRqofAABXRUJQVlA4
             source: "schedule",
             isLive: false,
             isEstimated: true,
+            noLiveGpsConfirmed: Boolean(apiAnswered && route.type !== "scheduled_hr42"),
             dayDelta: ns.dayDelta,
             weekdayEn: ns.weekdayEn,
             weekdayTc: ns.weekdayTc,
@@ -4624,6 +4665,9 @@ window.BAGUIO_MAP_ASSETS = {"light":"data:image/webp;base64,UklGRqofAABXRUJQVlA4
     }
 
     candidates.sort((a, b) => {
+      const ta = getCandidatePriorityTier(a);
+      const tb = getCandidatePriorityTier(b);
+      if (ta !== tb) return ta - tb;
       if (a.diffSec !== b.diffSec) return a.diffSec - b.diffSec;
       if (a.isLive !== b.isLive) return a.isLive ? -1 : 1;
       if (a.isEstimated !== b.isEstimated) return a.isEstimated ? 1 : -1;
@@ -4652,6 +4696,10 @@ window.BAGUIO_MAP_ASSETS = {"light":"data:image/webp;base64,UklGRqofAABXRUJQVlA4
         const rad = radarByKey && radarByKey[rKey] ? radarByKey[rKey] : null;
         const sampledEtas = rad && rad.sampledStopEtas ? rad.sampledStopEtas[originStop.seq] : null;
         const directEtas = Array.isArray(sampledEtas) ? sampledEtas : [];
+        const apiAnswered = Boolean(
+          Array.isArray(sampledEtas) ||
+          (rad && rad.sampledStopEtas && Object.keys(rad.sampledStopEtas).length > 0)
+        );
 
         let chosen = null;
 
@@ -4727,6 +4775,7 @@ window.BAGUIO_MAP_ASSETS = {"light":"data:image/webp;base64,UklGRqofAABXRUJQVlA4
               source: "schedule",
               isLive: false,
               isEstimated: true,
+              noLiveGpsConfirmed: Boolean(apiAnswered && route.type !== "scheduled_hr42"),
               dayDelta: ns.dayDelta,
               weekdayEn: ns.weekdayEn,
               weekdayTc: ns.weekdayTc,
@@ -4743,6 +4792,9 @@ window.BAGUIO_MAP_ASSETS = {"light":"data:image/webp;base64,UklGRqofAABXRUJQVlA4
 
       if (famCandidates.length > 0) {
         famCandidates.sort((a, b) => {
+          const ta = getCandidatePriorityTier(a);
+          const tb = getCandidatePriorityTier(b);
+          if (ta !== tb) return ta - tb;
           if (a.diffSec !== b.diffSec) return a.diffSec - b.diffSec;
           if (a.isLive !== b.isLive) return a.isLive ? -1 : 1;
           if (a.isEstimated !== b.isEstimated) return a.isEstimated ? 1 : -1;
@@ -4753,6 +4805,9 @@ window.BAGUIO_MAP_ASSETS = {"light":"data:image/webp;base64,UklGRqofAABXRUJQVlA4
     }
 
     departures.sort((a, b) => {
+      const ta = getCandidatePriorityTier(a);
+      const tb = getCandidatePriorityTier(b);
+      if (ta !== tb) return ta - tb;
       if (a.diffSec !== b.diffSec) return a.diffSec - b.diffSec;
       if (a.isLive !== b.isLive) return a.isLive ? -1 : 1;
       if (a.isEstimated !== b.isEstimated) return a.isEstimated ? 1 : -1;
@@ -4767,8 +4822,12 @@ window.BAGUIO_MAP_ASSETS = {"light":"data:image/webp;base64,UklGRqofAABXRUJQVlA4
 
   function computeEtaWindow(diffMin, source, spreadMin = 0) {
     if (typeof diffMin !== "number" || !Number.isFinite(diffMin)) return null;
-    if (diffMin <= 0) return { min: 0, max: 1, isDue: true };
     const isGps = source === "live_gps" || source === "manual_spotted";
+    if (diffMin <= 0) {
+      return isGps
+        ? { min: 0, max: 1, isDue: true }
+        : { min: 0, max: 2, isDue: false, isSchedDue: true };
+    }
     const extra = isGps ? 0 : clamp(Math.round(spreadMin || 0), 0, 2);
     const lowPad = isGps ? (diffMin <= 2 ? 0 : 1) : (diffMin <= 2 ? 0 : diffMin <= 10 ? 1 : 2);
     const highPad = isGps
@@ -4783,6 +4842,12 @@ window.BAGUIO_MAP_ASSETS = {"light":"data:image/webp;base64,UklGRqofAABXRUJQVlA4
     const w = computeEtaWindow(diffMin, source, spreadMin);
     if (!w) return "";
     if (w.isDue) return lang === "tc" ? "即將到達" : "Due";
+    if (w.isSchedDue) {
+      if (source === "scheduled_est") {
+        return compact ? (lang === "tc" ? "約即開" : "~Sched") : (lang === "tc" ? "約即開 (班表)" : "~Due (Sched)");
+      }
+      return compact ? (lang === "tc" ? "按班表" : "Sched") : (lang === "tc" ? "無GPS · 班表" : "No GPS · Sched");
+    }
     const unit = compact ? (lang === "tc" ? "分" : "m") : (lang === "tc" ? " 分鐘" : " min");
     return `${w.min}–${w.max}${unit}`;
   }
@@ -5100,6 +5165,7 @@ window.BAGUIO_MAP_ASSETS = {"light":"data:image/webp;base64,UklGRqofAABXRUJQVlA4
     spreadMapPins,
     computeNextToUpperBaguio,
     computeNextFromBaguio,
+    getCandidatePriorityTier,
     computeEtaWindow,
     formatEtaWindow,
     extractApiDataTimestampMs,
@@ -5134,6 +5200,8 @@ window.BAGUIO_MAP_ASSETS = {"light":"data:image/webp;base64,UklGRqofAABXRUJQVlA4
       nextDepartLabel: "Next Departing Baguio Villa",
       upperSrcLive: "Live GPS",
       upperSrcSpotted: "Spotted",
+      upperSrcApiSched: "API Sched",
+      upperSrcNoGps: "No GPS",
       upperSrcEst: "Est.",
       upperSrcSched: "Schedule",
       upperNextGps: "Next GPS",
@@ -5210,8 +5278,8 @@ window.BAGUIO_MAP_ASSETS = {"light":"data:image/webp;base64,UklGRqofAABXRUJQVlA4
       filterThisRoute: "This Route Only",
       filterAllRoutes: "All Routes",
       sampleBadge: "PREVIEW SAMPLE",
-      logMethodNote: "Live detection compares GMB Scheduled (未開出) vs real GPS progression when a minibus leaves early or late. Non-franchised HR42 has no public GPS feed — tap + Log Moving when you spot it depart.",
-      noLogsYet: "No departures logged yet. Turn on Watch Alerts or tap + Log Moving as buses depart.",
+      logMethodNote: "Live GPS scans automatically log moving buses and terminus departures in your browser while this page is open (saved locally; no remote server tracks while closed). Non-franchised HR42 has no public GPS — tap + Log Moving when spotted.",
+      noLogsYet: "No departures logged yet. Keep this page open during service to capture live GPS trips automatically, or tap + Log Moving.",
       periodLabels: { morning: "Morning (06–10)", midday: "Midday (10–16)", evening: "Evening (16–21)", late: "Late (21–06)" },
       footerSources: "Live Radar: HK TD GMB API (data.etagmb.gov.hk/eta/stop) & Citybus API (rt.data.gov.hk) · HR42: TD & AMS (2873 6808)",
       footerDisclaimer: "Terminus departure detection compares GMB Scheduled (未開出) vs live GPS ETAs; HR42 uses HKT timetable + manual logs.",
@@ -5235,6 +5303,8 @@ window.BAGUIO_MAP_ASSETS = {"light":"data:image/webp;base64,UklGRqofAABXRUJQVlA4
       nextDepartLabel: "下班由碧瑤灣開出",
       upperSrcLive: "實時 GPS",
       upperSrcSpotted: "已回報",
+      upperSrcApiSched: "總站未開出",
+      upperSrcNoGps: "無GPS",
       upperSrcEst: "估算",
       upperSrcSched: "時間表",
       upperNextGps: "下班 GPS",
@@ -5311,8 +5381,8 @@ window.BAGUIO_MAP_ASSETS = {"light":"data:image/webp;base64,UklGRqofAABXRUJQVlA4
       filterThisRoute: "只看此路線",
       filterAllRoutes: "顯示全部路線",
       sampleBadge: "預覽樣本",
-      logMethodNote: "偵測原理：當專線小巴司機因滿座提早或酌情延遲開出，運輸署實時數據會由「未開出」轉為實時GPS。居民巴士 HR42 無政府GPS，可按「+ 記錄已開出」手動報料及學習規律。",
-      noLogsYet: "暫未有開出紀錄。開啟響鬧提醒或於見到車輛開出時點擊「+ 記錄已開出」。",
+      logMethodNote: "開啟頁面期間，系統會自動從實時 GPS 捕捉行駛中及由總站開出班次，並儲存於本機瀏覽器（關閉分頁時無後台伺服器代為紀錄）。HR42 無政府 GPS，可按「+ 記錄已開出」手動報料。",
+      noLogsYet: "暫未有開出紀錄。服務時間內開啟頁面即可自動從實時 GPS 捕捉班次，或點擊「+ 記錄已開出」。",
       periodLabels: { morning: "早上 (06–10)", midday: "日間 (10–16)", evening: "黃昏 (16–21)", late: "夜間 (21–06)" },
       footerSources: "實時雷達: 運輸署小巴站點 API (data.etagmb.gov.hk/eta/stop) 及城巴 API · HR42: 進智公交",
       footerDisclaimer: "開出偵測比對「未開出」與實時GPS變化；HR42 結合官方時間表與手動報料。",
@@ -5972,24 +6042,37 @@ window.BAGUIO_MAP_ASSETS = {"light":"data:image/webp;base64,UklGRqofAABXRUJQVlA4
       }
     }
 
-    // Run automatic terminus departure detection & watch alerts on real GPS updates
+    // Run automatic departure tracking (fresh terminus departures + active GPS trips) & watch alerts
     const nowMs = Date.now();
     const detectedEvents = [];
-    for (const r of active) {
+    for (const r of gmbPollRoutes) {
       if (state.routeFetchStatus[r.key] !== "ok") continue;
       const curRadar = inferRouteVehicles(r, state.stopEtaCache[r.key] || {}, nowMs, state.isPublicHoliday, state.departureLogs);
       const res = detectDepartureEvents(r, state.prevSnapshots[r.key], curRadar, nowMs, state.departureLogs, state.isPublicHoliday);
       state.prevSnapshots[r.key] = res.nextSnapshot;
       if (res.newEvents.length > 0) {
-        detectedEvents.push(...res.newEvents);
-        if (state.watchedKeys[r.key]) {
-          const ev = res.newEvents[0];
+        for (const ev of res.newEvents) {
+          detectedEvents.push({
+            id: ev.id,
+            routeKey: ev.routeKey,
+            code: ev.code,
+            direction: ev.direction,
+            actualEpochMs: ev.actualEpochMs,
+            actualHm: ev.actualHm,
+            hktPeriod: ev.hktPeriod,
+            scheduledHm: ev.scheduledHm,
+            driftMin: ev.driftMin,
+            source: ev.source,
+          });
+        }
+        const freshEv = res.newEvents.find((e) => e.isFreshDeparture);
+        if (freshEv && state.watchedKeys[r.key]) {
           const t = I18N[state.lang];
           const stopName = r.stops[0] ? (state.lang === "tc" ? r.stops[0].shortTc : r.stops[0].shortEn) : "";
-          const driftStr = typeof ev.driftMin === "number" && Math.abs(ev.driftMin) >= 2
+          const driftStr = typeof freshEv.driftMin === "number" && Math.abs(freshEv.driftMin) >= 2
             ? (state.lang === "tc"
-              ? `（較時間表${ev.driftMin < 0 ? "早" : "遲"} ${Math.abs(ev.driftMin)} 分鐘）`
-              : ` (${Math.abs(ev.driftMin)}m ${ev.driftMin < 0 ? "early" : "late"})`)
+              ? `（較時間表${freshEv.driftMin < 0 ? "早" : "遲"} ${Math.abs(freshEv.driftMin)} 分鐘）`
+              : ` (${Math.abs(freshEv.driftMin)}m ${freshEv.driftMin < 0 ? "early" : "late"})`)
             : "";
           state.activeToast = t.watchToast(r.badgeText, stopName, driftStr);
           playDepartureChime();
@@ -6129,18 +6212,43 @@ window.BAGUIO_MAP_ASSETS = {"light":"data:image/webp;base64,UklGRqofAABXRUJQVlA4
         const rad = radarMap[c.routeKey];
         const isSoon = c.dayDelta === 0 && c.diffMin <= 90;
         const hmStr = isOutbound ? c.departureHm : c.arrivalHm;
+        const isUnconfirmedSched = Boolean(
+          isSoon && c.source === "schedule" && route && route.type !== "scheduled_hr42"
+        );
+        const isApiSched = Boolean(
+          isSoon && (c.source === "scheduled_api" || (c.source === "terminus_waiting" && !c.isEstimated))
+        );
 
         let etaMain = "";
         if (isSoon) {
-          if (c.source === "live_gps") {
+          if (c.source === "live_gps" || c.source === "manual_spotted") {
             etaMain = c.diffMin <= 0 ? t.due : `${c.diffMin} ${t.min}`;
+          } else if (isUnconfirmedSched) {
+            etaMain = c.diffMin <= 0
+              ? (state.lang === "tc" ? "無實時GPS" : "No live GPS")
+              : (state.lang === "tc" ? `班表 ${hmStr}` : `Sched ${hmStr}`);
+          } else if (isApiSched) {
+            if (c.diffMin <= 0) {
+              etaMain = state.lang === "tc" ? `未開出 ${hmStr}` : `Sched ${hmStr}`;
+            } else {
+              const nextPat = computeDeparturePatterns(activeLogs, c.routeKey);
+              const spreadMin =
+                nextPat && nextPat.count >= 2 && nextPat.avgDriftMin !== null && Math.abs(nextPat.avgDriftMin) >= 2
+                  ? Math.min(2, nextPat.earlyPct >= 50 ? 2 : 1)
+                  : 0;
+              etaMain = formatEtaWindow(c.diffMin, c.source, state.lang, spreadMin);
+            }
           } else {
-            const nextPat = !c.isLive ? computeDeparturePatterns(activeLogs, c.routeKey) : null;
-            const spreadMin =
-              nextPat && nextPat.count >= 2 && nextPat.avgDriftMin !== null && Math.abs(nextPat.avgDriftMin) >= 2
-                ? Math.min(2, nextPat.earlyPct >= 50 ? 2 : 1)
-                : 0;
-            etaMain = formatEtaWindow(c.diffMin, c.source, state.lang, spreadMin);
+            if (c.diffMin <= 0) {
+              etaMain = state.lang === "tc" ? `約 ${hmStr}` : `~${hmStr}`;
+            } else {
+              const nextPat = !c.isLive ? computeDeparturePatterns(activeLogs, c.routeKey) : null;
+              const spreadMin =
+                nextPat && nextPat.count >= 2 && nextPat.avgDriftMin !== null && Math.abs(nextPat.avgDriftMin) >= 2
+                  ? Math.min(2, nextPat.earlyPct >= 50 ? 2 : 1)
+                  : 0;
+              etaMain = formatEtaWindow(c.diffMin, c.source, state.lang, spreadMin);
+            }
           }
         } else {
           const dLbl =
@@ -6161,6 +6269,10 @@ window.BAGUIO_MAP_ASSETS = {"light":"data:image/webp;base64,UklGRqofAABXRUJQVlA4
           ? t.upperSrcLive
           : c.source === "manual_spotted"
           ? t.upperSrcSpotted
+          : isApiSched
+          ? t.upperSrcApiSched
+          : isUnconfirmedSched
+          ? t.upperSrcNoGps
           : c.source === "scheduled_est"
           ? t.upperSrcEst
           : t.upperSrcSched;
@@ -6174,19 +6286,28 @@ window.BAGUIO_MAP_ASSETS = {"light":"data:image/webp;base64,UklGRqofAABXRUJQVlA4
           : `${stopLbl} · ${formatDurationUntil(c.diffMin, state.lang)}`;
 
         let originHintHtml = "";
-        let locHtml = `<div class="upper-tile-loc muted"><span>${state.lang === "tc" ? "下班總站開出" : "Next scheduled trip"}</span></div>`;
+        let locHtml = `<div class="upper-tile-loc muted"><span>${state.lang === "tc" ? "下班參考班次" : "Next scheduled trip"}</span></div>`;
         if (isSoon && isOutbound) {
           const dotBg = route ? route.accentHex : "var(--brand)";
-          if (c.source === "live_gps" && c.diffMin <= 1) {
+          if (isUnconfirmedSched) {
+            const noGpsTxt = state.lang === "tc" ? "未偵測到GPS小巴 · 僅供時間表參考" : "No GPS bus tracked · Timetable only";
+            locHtml = `<div class="upper-tile-loc muted"><span>${noGpsTxt}</span></div>`;
+          } else if (c.source === "live_gps" && c.diffMin <= 1) {
             const txt = state.lang === "tc" ? `正於${stopLbl}上客 / 開出` : `Boarding / leaving ${stopLbl}`;
             locHtml = `<div class="upper-tile-loc"><span class="upper-tile-dot" style="background:${dotBg}"></span><span>${txt}</span></div>`;
           } else if (c.source === "live_gps") {
             const txt = state.lang === "tc" ? `即將由${stopLbl}開出` : `At / approaching ${stopLbl}`;
             locHtml = `<div class="upper-tile-loc"><span class="upper-tile-dot" style="background:${dotBg}"></span><span>${txt}</span></div>`;
+          } else if (isApiSched) {
+            const waitTxt = state.lang === "tc" ? `於${stopLbl}候開 (未開出)` : `At ${stopLbl} (not departed)`;
+            locHtml = `<div class="upper-tile-loc muted"><span>${waitTxt}</span></div>`;
           } else {
-            const waitTxt = state.lang === "tc" ? `總站候車 (${stopLbl})` : `Waiting at ${stopLbl}`;
+            const waitTxt = state.lang === "tc" ? `按時間表開出 (${stopLbl})` : `Scheduled at ${stopLbl}`;
             locHtml = `<div class="upper-tile-loc muted"><span>${waitTxt}</span></div>`;
           }
+        } else if (isSoon && isUnconfirmedSched) {
+          const noGpsTxt = state.lang === "tc" ? "未偵測到GPS小巴 · 僅供時間表參考" : "No GPS bus tracked · Timetable only";
+          locHtml = `<div class="upper-tile-loc muted"><span>${noGpsTxt}</span></div>`;
         } else if (isSoon && rad && Array.isArray(rad.vehicles) && rad.vehicles.length > 0) {
           const veh =
             rad.vehicles.find((v) => !v.fromStop || v.fromStop.seq < c.upperStop.seq) || rad.vehicles[0];
@@ -6214,13 +6335,18 @@ window.BAGUIO_MAP_ASSETS = {"light":"data:image/webp;base64,UklGRqofAABXRUJQVlA4
           }
         } else if (isSoon && route && route.stops && route.stops[0]) {
           const originShort = state.lang === "tc" ? route.stops[0].shortTc : route.stops[0].shortEn;
-          const waitTxt = state.lang === "tc" ? `總站候車 (${originShort})` : `At ${originShort} (terminus)`;
+          const waitTxt = isApiSched
+            ? (state.lang === "tc" ? `於${originShort}候開 (未開出)` : `At ${originShort} (not departed)`)
+            : (state.lang === "tc" ? `按時間表於${originShort}開出` : `Scheduled from ${originShort}`);
           locHtml = `<div class="upper-tile-loc muted"><span>${waitTxt}</span></div>`;
         }
 
         const colorClass = route ? route.colorVar : "route-28";
+        const isConfirmedNext = idx === 0 && isSoon && !isUnconfirmedSched && (
+          c.source === "live_gps" || c.source === "manual_spotted" || isApiSched
+        );
         return `
-          <button type="button" class="upper-arrival-tile${idx === 0 && isSoon ? " is-next" : ""}${state.selectedRouteKey === c.routeKey ? " is-selected" : ""}${!isSoon ? " is-off" : ""}" data-upper-route="${c.routeKey}">
+          <button type="button" class="upper-arrival-tile${isConfirmedNext ? " is-next" : ""}${state.selectedRouteKey === c.routeKey ? " is-selected" : ""}${isUnconfirmedSched ? " is-unconfirmed" : ""}${!isSoon ? " is-off" : ""}" data-upper-route="${c.routeKey}">
             <div class="upper-tile-top">
               <span class="route-badge xs ${colorClass}">${c.code}</span>
               <span class="upper-tile-src">${isLiveGps ? '<span class="upper-tile-src-dot" aria-hidden="true"></span>' : ""}${srcLbl}</span>
@@ -6794,8 +6920,12 @@ window.BAGUIO_MAP_ASSETS = {"light":"data:image/webp;base64,UklGRqofAABXRUJQVlA4
         if (!outR || !outR.stops || !outR.stops[0]) return;
         const s0 = outR.stops[0];
         const pt = projectHeroCoord(s0.lat, s0.lng);
-        const etaTag = dep.diffMin <= 1
+        const isConfirmedLive = dep.source === "live_gps" || dep.source === "manual_spotted";
+        const isUnconfirmedDock = dep.source === "schedule" && outR.type !== "scheduled_hr42";
+        const etaTag = isConfirmedLive && dep.diffMin <= 1
           ? (state.lang === "tc" ? "即開" : "Now")
+          : isUnconfirmedDock
+          ? `~${dep.departureHm}`
           : dep.departureHm;
         const pillText = etaTag ? `${outR.badgeText} · ${etaTag}` : outR.badgeText;
         const w = Math.max(48, pillText.length * 7.8 + 15);
@@ -6810,6 +6940,7 @@ window.BAGUIO_MAP_ASSETS = {"light":"data:image/webp;base64,UklGRqofAABXRUJQVlA4
           etaTag,
           pillText,
           w,
+          tier: getCandidatePriorityTier(dep),
           diffMin: dep.diffMin,
           familyOrder,
           rawX: pt.x,
@@ -6838,9 +6969,11 @@ window.BAGUIO_MAP_ASSETS = {"light":"data:image/webp;base64,UklGRqofAABXRUJQVlA4
       { minX: 184, maxX: 264, minY: 344, maxY: 414, preferUp: true },
     ];
     if (dockedBaguioPins.length > 0) {
-      dockedBaguioPins.sort(
-        (a, b) => (a.diffMin - b.diffMin) || (a.familyOrder - b.familyOrder) || a.id.localeCompare(b.id)
-      );
+      dockedBaguioPins.sort((a, b) => {
+        const ta = typeof a.tier === "number" ? a.tier : 1;
+        const tb = typeof b.tier === "number" ? b.tier : 1;
+        return (ta - tb) || (a.diffMin - b.diffMin) || (a.familyOrder - b.familyOrder) || a.id.localeCompare(b.id);
+      });
       const n = dockedBaguioPins.length;
       const cols = n === 1 ? 1 : (n <= 4 ? 2 : 3);
       const rows = Math.ceil(n / cols);
@@ -6925,6 +7058,11 @@ window.BAGUIO_MAP_ASSETS = {"light":"data:image/webp;base64,UklGRqofAABXRUJQVlA4
       if (radObj.nextService) {
         const ns = radObj.nextService;
         const dLbl = ns.dayDelta === 0 ? t.today : ns.dayDelta === 1 ? t.tomorrow : (state.lang === "tc" ? `星期${ns.weekdayTc}` : ns.weekdayEn);
+        if (rObj && (rObj.type === "gmb" || rObj.type === "ctb")) {
+          return state.lang === "tc"
+            ? `未見實時GPS · 參考班表 ${dLbl} ${ns.hhmm} HKT`
+            : `No live GPS · Sched ${dLbl} ${ns.hhmm} HKT`;
+        }
         return `${t.waitingStatus} · ${dLbl} ${ns.hhmm} HKT (${formatDurationUntil(ns.diffMin, state.lang)})`;
       }
       return t.offStatus;
@@ -7020,9 +7158,17 @@ window.BAGUIO_MAP_ASSETS = {"light":"data:image/webp;base64,UklGRqofAABXRUJQVlA4
       } else if (rad.vehicles.some((v) => v.status === "approaching")) {
         statusClass = "moving";
         statusLabel = t.approachingStatus;
-      } else if (rad.terminusNext || (rad.nextService && rad.nextService.dayDelta === 0 && rad.nextService.diffMin <= 60)) {
+      } else if (rad.terminusNext) {
         statusClass = "waiting";
         statusLabel = t.waitingStatus;
+      } else if (rad.nextService && rad.nextService.dayDelta === 0 && rad.nextService.diffMin <= 60) {
+        if (route.type === "gmb" || route.type === "ctb") {
+          statusClass = "off";
+          statusLabel = state.lang === "tc" ? "未見實時GPS" : "No Live GPS";
+        } else {
+          statusClass = "waiting";
+          statusLabel = t.waitingStatus;
+        }
       }
 
       const locLinesHtml = rad.vehicles.length > 0
@@ -7035,7 +7181,11 @@ window.BAGUIO_MAP_ASSETS = {"light":"data:image/webp;base64,UklGRqofAABXRUJQVlA4
         : rad.terminusNext
         ? `<div class="bus-loc-item muted tabular">${t.nextFromTerminus}: <strong>${rad.terminusNext.scheduledHm} HKT</strong> (${formatDurationUntil(rad.terminusNext.diffMin, state.lang)})</div>`
         : rad.nextService
-        ? `<div class="bus-loc-item muted tabular">${t.waitingStatus}: ${rad.nextService.dayDelta === 0 ? t.today : rad.nextService.dayDelta === 1 ? t.tomorrow : (state.lang === "tc" ? "星期" + rad.nextService.weekdayTc : rad.nextService.weekdayEn)} ${rad.nextService.hhmm} HKT</div>`
+        ? (
+            route.type === "gmb" || route.type === "ctb"
+              ? `<div class="bus-loc-item muted tabular">${state.lang === "tc" ? "未偵測到實時GPS小巴 · 參考班表:" : "No live GPS bus tracked · Timetable:"} ${rad.nextService.dayDelta === 0 ? t.today : rad.nextService.dayDelta === 1 ? t.tomorrow : (state.lang === "tc" ? "星期" + rad.nextService.weekdayTc : rad.nextService.weekdayEn)} ${rad.nextService.hhmm} HKT</div>`
+              : `<div class="bus-loc-item muted tabular">${t.waitingStatus}: ${rad.nextService.dayDelta === 0 ? t.today : rad.nextService.dayDelta === 1 ? t.tomorrow : (state.lang === "tc" ? "星期" + rad.nextService.weekdayTc : rad.nextService.weekdayEn)} ${rad.nextService.hhmm} HKT</div>`
+          )
         : `<div class="bus-loc-item muted">${t.noSunPh}</div>`;
 
       const startStop = route.stops[0];
@@ -7322,6 +7472,12 @@ window.BAGUIO_MAP_ASSETS = {"light":"data:image/webp;base64,UklGRqofAABXRUJQVlA4
         return `<tr><td>${t.periodLabels[pKey]}</td><td class="tabular">${pd.count}</td><td class="tabular">${pDrift}</td></tr>`;
       }).join("");
 
+      const emptyLogsMsg =
+        !state.logFilterAllRoutes && activeLogs.length > 0
+          ? (state.lang === "tc"
+            ? `${route.badgeText} 暫未有紀錄（其他路線已有 ${activeLogs.length} 條紀錄，可按上方「${t.filterAllRoutes}」查看）。`
+            : `0 trips logged for ${route.badgeText} yet (${activeLogs.length} logged on other routes — tap ${t.filterAllRoutes} above).`)
+          : t.noLogsYet;
       const logsHtml = visibleLogs.length > 0
         ? `<ul class="log-list">${visibleLogs.map((l) => {
             const sampleTag = l.source === "preview_sample" ? `<span class="sample-pill">${t.sampleBadge}</span>` : "";
@@ -7337,7 +7493,7 @@ window.BAGUIO_MAP_ASSETS = {"light":"data:image/webp;base64,UklGRqofAABXRUJQVlA4
               </li>
             `;
           }).join("")}</ul>`
-        : `<p class="patterns-empty">${t.noLogsYet}</p>`;
+        : `<p class="patterns-empty">${emptyLogsMsg}</p>`;
 
       body.innerHTML = `
         <div class="patterns-wrap">
