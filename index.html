@@ -7,7 +7,9 @@
   <meta name="description" content="Live bus position radar and departure pattern learner for all buses and minibuses serving Upper & Lower Baguio Villa (28, 28S, 28M, 8X, 8, HR42, 971, 47P, 58A, 59)." />
   <meta name="theme-color" content="#059669" />
   <link rel="icon" href="data:," />
-  <style>
+  <link rel="stylesheet" href="https://unpkg.com/maplibre-gl@5/dist/maplibre-gl.css" onerror="this.onerror=null;this.href='https://cdn.jsdelivr.net/npm/maplibre-gl@5/dist/maplibre-gl.css'" />
+  <script src="https://unpkg.com/maplibre-gl@5/dist/maplibre-gl.js" onerror="var s=document.createElement('script');s.src='https://cdn.jsdelivr.net/npm/maplibre-gl@5/dist/maplibre-gl.js';s.onload=function(){if(window.__initBaguioGlMap)window.__initBaguioGlMap();};document.head.appendChild(s);"></script>
+<style>
 :root {
   --bg: hsl(42, 24%, 97%);
   --surface: hsl(0, 0%, 100%);
@@ -1257,6 +1259,7 @@ input:focus-visible {
 }
 
 .map-frame {
+  position: relative;
   width: 100%;
   max-width: 100%;
   border-radius: var(--radius-md);
@@ -1286,6 +1289,255 @@ input:focus-visible {
   display: block;
   width: 100%;
   height: auto;
+}
+
+.live-map-canvas {
+  display: none;
+}
+
+.map-frame.gl-initializing .live-map-canvas {
+  display: block;
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  opacity: 0;
+  pointer-events: none;
+}
+
+.map-frame.has-gl-map {
+  height: 460px;
+  overflow: hidden !important;
+  cursor: default !important;
+  touch-action: none;
+}
+
+.map-frame.has-gl-map .live-map-canvas {
+  display: block;
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  opacity: 1;
+  pointer-events: auto;
+}
+
+.map-frame.has-gl-map .corridor-svg {
+  display: none;
+}
+
+/* MapLibre HTML Vehicle Markers & Baguio Home Beacon */
+.ml-bus-marker-wrap {
+  line-height: 0;
+}
+
+.ml-bus-pin {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 3px 9px;
+  border-radius: 999px;
+  border: 2px solid #ffffff;
+  font-family: inherit;
+  font-size: 12px;
+  font-weight: 800;
+  line-height: 1.2;
+  white-space: nowrap;
+  cursor: pointer;
+  box-shadow: 0 2px 8px rgba(15, 23, 42, 0.28);
+  font-variant-numeric: tabular-nums;
+  user-select: none;
+  transition: box-shadow 0.15s ease, transform 0.15s ease;
+}
+
+.ml-bus-pin:hover {
+  transform: scale(1.05);
+}
+
+.ml-bus-pin.is-waiting {
+  background-color: var(--surface) !important;
+  border: 2px dashed var(--pin-accent, #059669);
+  color: var(--pin-accent, #059669) !important;
+}
+
+.ml-bus-pin.is-scheduled-est {
+  border-style: dashed;
+}
+
+.ml-bus-pin.is-selected {
+  box-shadow: 0 0 0 2.5px var(--text), 0 4px 12px rgba(15, 23, 42, 0.35);
+  transform: scale(1.06);
+}
+
+.ml-bus-pin.is-pulsing::before {
+  content: "";
+  position: absolute;
+  inset: -6px;
+  border-radius: 999px;
+  border: 2px solid var(--pin-accent, #059669);
+  background-color: var(--pin-accent, #059669);
+  opacity: 0.25;
+  pointer-events: none;
+  animation: radar-pulse 1.5s infinite ease-in-out;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .ml-bus-pin.is-pulsing::before {
+    animation: none;
+  }
+}
+
+.ml-home-beacon {
+  z-index: 2;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 4px;
+  pointer-events: none;
+  user-select: none;
+}
+
+.ml-home-dot {
+  position: relative;
+  width: 14px;
+  height: 14px;
+  border-radius: 999px;
+  background-color: #059669;
+  border: 2.5px solid #ffffff;
+  box-shadow: 0 0 0 5px rgba(16, 185, 129, 0.24), 0 2px 6px rgba(15, 23, 42, 0.3);
+}
+
+.ml-home-label {
+  padding: 2px 7px;
+  border-radius: 999px;
+  background-color: rgba(255, 255, 255, 0.92);
+  border: 1px solid rgba(5, 150, 105, 0.35);
+  color: #065f46;
+  font-size: 11px;
+  font-weight: 800;
+  line-height: 1.15;
+  white-space: nowrap;
+  box-shadow: 0 1px 4px rgba(15, 23, 42, 0.16);
+}
+
+[data-theme="dark"] .ml-home-label {
+  background-color: rgba(15, 23, 42, 0.9);
+  border-color: rgba(16, 185, 129, 0.45);
+  color: #6ee7b7;
+}
+
+/* Floating NEXT FROM BAGUIO Dock Overlay */
+.map-dock-overlay {
+  position: absolute;
+  left: 10px;
+  bottom: 10px;
+  z-index: 30;
+  max-width: calc(100% - 64px);
+  padding: 7px 9px;
+  border-radius: 11px;
+  border: 1px solid var(--border);
+  background: rgba(255, 255, 255, 0.92);
+  backdrop-filter: blur(8px);
+  box-shadow: 0 4px 16px rgba(15, 23, 42, 0.16);
+}
+
+[data-theme="dark"] .map-dock-overlay {
+  background: rgba(15, 23, 42, 0.88);
+  border-color: rgba(148, 163, 184, 0.28);
+}
+
+.map-dock-hdr {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  font-size: 10px;
+  font-weight: 700;
+  letter-spacing: 0.05em;
+  text-transform: uppercase;
+  color: var(--text-muted);
+}
+
+.map-dock-hdr-dot {
+  width: 7px;
+  height: 7px;
+  border-radius: 999px;
+  background-color: #10b981;
+  flex-shrink: 0;
+}
+
+.map-dock-grid {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 5px;
+  margin-top: 5px;
+}
+
+.map-dock-pill {
+  padding: 3px 8px;
+  border-radius: 999px;
+  font-family: inherit;
+  font-size: 11.5px;
+  font-weight: 700;
+  line-height: 1.2;
+  border: 1.5px dashed var(--pill-accent, #059669);
+  background-color: var(--surface);
+  color: var(--pill-accent, #059669);
+  cursor: pointer;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+  transition: box-shadow 0.15s ease, opacity 0.15s ease;
+}
+
+.map-dock-pill.is-selected {
+  box-shadow: 0 0 0 2px var(--text);
+  border-style: solid;
+}
+
+.map-dock-pill.is-unconfirmed {
+  opacity: 0.82;
+}
+
+/* MapLibre Stop Tooltip & Controls */
+.ml-stop-popup .maplibregl-popup-content {
+  background-color: var(--surface);
+  color: var(--text);
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  padding: 6px 9px;
+  font-size: 12px;
+  font-weight: 600;
+  box-shadow: 0 4px 14px rgba(15, 23, 42, 0.2);
+}
+
+.ml-stop-popup.maplibregl-popup-anchor-bottom .maplibregl-popup-tip {
+  border-top-color: var(--surface);
+}
+
+.ml-stop-popup.maplibregl-popup-anchor-top .maplibregl-popup-tip {
+  border-bottom-color: var(--surface);
+}
+
+.ml-stop-popup.maplibregl-popup-anchor-left .maplibregl-popup-tip {
+  border-right-color: var(--surface);
+}
+
+.ml-stop-popup.maplibregl-popup-anchor-right .maplibregl-popup-tip {
+  border-left-color: var(--surface);
+}
+
+[data-theme="dark"] .maplibregl-ctrl-attrib {
+  background-color: rgba(15, 23, 42, 0.78);
+  color: #cbd5e1;
+}
+
+[data-theme="dark"] .maplibregl-ctrl-attrib a {
+  color: #93c5fd;
+}
+
+[data-theme="dark"] .maplibregl-ctrl-attrib-button {
+  background-color: rgba(30, 41, 59, 0.9);
+  filter: invert(0.85);
 }
 
 .map-callout {
@@ -1871,6 +2123,10 @@ input:focus-visible {
     max-height: 380px;
   }
 
+  .map-frame.has-gl-map {
+    height: 370px;
+  }
+
   .rail-end-label {
     max-width: 72px;
   }
@@ -1985,6 +2241,8 @@ input:focus-visible {
       </div>
 
       <div id="map-frame" class="map-frame">
+        <div id="live-map-canvas" class="live-map-canvas" aria-label="Interactive live minibus map"></div>
+        <div id="map-dock-overlay" class="map-dock-overlay" hidden></div>
         <svg id="corridor-svg" class="corridor-svg" viewBox="120 66 676 354" role="img" aria-label="Live minibus positions toward Baguio Villa"></svg>
       </div>
 
@@ -2173,17 +2431,29 @@ window.BAGUIO_TRANSIT_DATA = (function () {
         { seq: 17, id: 20014524, offsetMin: 25, lat: 22.26227, lng: 114.13422, nameEn: "Baguio Villa (Upper) Minibus Terminus", nameTc: "碧瑤灣(上)小巴總站", shortEn: "Upper Baguio", shortTc: "上碧瑤灣" },
       ],
       segmentPaths: {
+        "1-2": [
+          { lat: 22.27685, lng: 114.18370 },
+          { lat: 22.27630, lng: 114.18020 },
+        ],
+        "10-11": [
+          { lat: 22.27765, lng: 114.15730 },
+          { lat: 22.27975, lng: 114.15445 },
+        ],
         "11-12": [
           { lat: 22.28316, lng: 114.14881 },
+          { lat: 22.28450, lng: 114.14620 },
           { lat: 22.28438, lng: 114.14345 },
         ],
         "14-15": [
           { lat: 22.28177, lng: 114.13204 },
           { lat: 22.27472, lng: 114.13083 },
+          { lat: 22.27045, lng: 114.13105 },
         ],
         "15-16": [
           { lat: 22.26823, lng: 114.12865 },
+          { lat: 22.26714, lng: 114.12945 },
           { lat: 22.26540, lng: 114.12920 },
+          { lat: 22.26366, lng: 114.13225 },
         ],
       },
     },
@@ -2241,11 +2511,14 @@ window.BAGUIO_TRANSIT_DATA = (function () {
         "3-4": [
           { lat: 22.28177, lng: 114.13204 },
           { lat: 22.27472, lng: 114.13083 },
+          { lat: 22.27045, lng: 114.13105 },
           { lat: 22.26989, lng: 114.13000 },
         ],
         "4-5": [
+          { lat: 22.26714, lng: 114.12945 },
           { lat: 22.26540, lng: 114.12920 },
-          { lat: 22.26280, lng: 114.13120 },
+          { lat: 22.26366, lng: 114.13225 },
+          { lat: 22.26206, lng: 114.13293 },
         ],
       },
     },
@@ -2287,11 +2560,14 @@ window.BAGUIO_TRANSIT_DATA = (function () {
         "1-2": [
           { lat: 22.28040, lng: 114.13150 },
           { lat: 22.27472, lng: 114.13083 },
+          { lat: 22.27045, lng: 114.13105 },
         ],
         "2-3": [
           { lat: 22.26823, lng: 114.12865 },
+          { lat: 22.26714, lng: 114.12945 },
           { lat: 22.26540, lng: 114.12920 },
-          { lat: 22.26280, lng: 114.13120 },
+          { lat: 22.26366, lng: 114.13225 },
+          { lat: 22.26206, lng: 114.13293 },
         ],
       },
     },
@@ -2338,10 +2614,13 @@ window.BAGUIO_TRANSIT_DATA = (function () {
         "7-8": [
           { lat: 22.28177, lng: 114.13204 },
           { lat: 22.27472, lng: 114.13083 },
+          { lat: 22.27045, lng: 114.13105 },
         ],
         "8-9": [
           { lat: 22.26823, lng: 114.12865 },
+          { lat: 22.26714, lng: 114.12945 },
           { lat: 22.26540, lng: 114.12920 },
+          { lat: 22.26366, lng: 114.13225 },
         ],
       },
     },
@@ -5145,6 +5424,71 @@ window.BAGUIO_MAP_ASSETS = {"light":"data:image/webp;base64,UklGRqofAABXRUJQVlA4
     });
   }
 
+  function buildGlRouteGeoJson(mapRoutes, mapSelRoute, lang) {
+    const unselectedFeatures = [];
+    const routesList = Array.isArray(mapRoutes) ? mapRoutes : [];
+    for (const r of routesList) {
+      if (!r || (mapSelRoute && r.key === mapSelRoute.key)) continue;
+      const pts = getRoutePolylinePoints(r);
+      if (pts.length < 2) continue;
+      unselectedFeatures.push({
+        type: "Feature",
+        properties: {
+          routeKey: r.key,
+          accentHex: r.accentHex,
+          isDashed: r.type === "scheduled_hr42",
+        },
+        geometry: {
+          type: "LineString",
+          coordinates: pts.map((pt) => [pt.lng, pt.lat]),
+        },
+      });
+    }
+
+    const selectedFeatures = [];
+    const stopFeatures = [];
+    if (mapSelRoute) {
+      const selPts = getRoutePolylinePoints(mapSelRoute);
+      if (selPts.length >= 2) {
+        selectedFeatures.push({
+          type: "Feature",
+          properties: {
+            routeKey: mapSelRoute.key,
+            accentHex: mapSelRoute.accentHex,
+            isDashed: mapSelRoute.type === "scheduled_hr42",
+          },
+          geometry: {
+            type: "LineString",
+            coordinates: selPts.map((pt) => [pt.lng, pt.lat]),
+          },
+        });
+      }
+      if (Array.isArray(mapSelRoute.stops)) {
+        for (const s of mapSelRoute.stops) {
+          stopFeatures.push({
+            type: "Feature",
+            properties: {
+              seq: s.seq,
+              shortLabel: lang === "tc" ? s.shortTc : s.shortEn,
+              fullName: lang === "tc" ? s.nameTc : s.nameEn,
+              accentHex: mapSelRoute.accentHex,
+            },
+            geometry: {
+              type: "Point",
+              coordinates: [s.lng, s.lat],
+            },
+          });
+        }
+      }
+    }
+
+    return {
+      unselectedFc: { type: "FeatureCollection", features: unselectedFeatures },
+      selectedFc: { type: "FeatureCollection", features: selectedFeatures },
+      stopsFc: { type: "FeatureCollection", features: stopFeatures },
+    };
+  }
+
   // Export pure schedule, radar, and learning functions for Node unit verification
   const ScheduleEngine = {
     UPPER_BAGUIO_ARRIVAL_TARGETS,
@@ -5171,6 +5515,7 @@ window.BAGUIO_MAP_ASSETS = {"light":"data:image/webp;base64,UklGRqofAABXRUJQVlA4
     extractApiDataTimestampMs,
     formatFreshnessInfo,
     computeAllStopArrivals,
+    buildGlRouteGeoJson,
   };
 
   if (typeof module !== "undefined" && module.exports) {
@@ -6430,6 +6775,562 @@ window.BAGUIO_MAP_ASSETS = {"light":"data:image/webp;base64,UklGRqofAABXRUJQVlA4
       : t.autoRefresh(state.countdownSec);
   }
 
+  const OPENFREEMAP_STYLES = {
+    light: "https://tiles.openfreemap.org/styles/positron",
+    dark: "https://tiles.openfreemap.org/styles/dark",
+  };
+  const GL_CORRIDOR_BOUNDS = [[114.1245, 22.2585], [114.1875, 22.2895]];
+  const GL_MAX_BOUNDS = [[113.85, 22.15], [114.42, 22.52]];
+  const GL_BAGUIO_HOME = [114.1330, 22.2620];
+
+  const glMapState = {
+    map: null,
+    ready: false,
+    styleReady: false,
+    failed: false,
+    styleTheme: null,
+    isInteracting: false,
+    baseFitZoom: 12.6,
+    initTimer: null,
+    homeMarker: null,
+    homeLabelEl: null,
+    stopPopup: null,
+    lastSelRouteKey: null,
+    markers: new Map(),
+    lastPayload: null,
+  };
+
+  function isGlMapActive() {
+    return Boolean(glMapState.map && glMapState.ready && !glMapState.failed);
+  }
+
+  function fitMapToCorridor(animate = true) {
+    if (!glMapState.map || glMapState.failed) return;
+    const bottomPad = state.direction === "from_baguio" ? 84 : 32;
+    try {
+      glMapState.map.fitBounds(GL_CORRIDOR_BOUNDS, {
+        padding: { top: 30, bottom: bottomPad, left: 26, right: 26 },
+        duration: animate ? 500 : 0,
+        maxZoom: 13.8,
+      });
+    } catch (_) {}
+  }
+
+  function updateGlZoomControls() {
+    if (!isGlMapActive()) return;
+    const btnOut = document.getElementById("map-zoom-out");
+    const btnToggle = document.getElementById("map-zoom-toggle");
+    const btnIn = document.getElementById("map-zoom-in");
+    const z = typeof glMapState.map.getZoom === "function" ? Number(glMapState.map.getZoom()) : glMapState.baseFitZoom;
+    if (btnOut) btnOut.disabled = z <= 10.7;
+    if (btnIn) btnIn.disabled = z >= 17.8;
+    if (btnToggle) {
+      btnToggle.textContent = I18N[state.lang].mapZoomFit;
+      btnToggle.classList.toggle("is-active", z > glMapState.baseFitZoom + 0.35);
+    }
+  }
+
+  function cleanupGlMarkers() {
+    glMapState.markers.forEach((rec) => {
+      if (rec.animRaf && typeof global.cancelAnimationFrame === "function") {
+        global.cancelAnimationFrame(rec.animRaf);
+      }
+      try { if (rec.marker && rec.marker.remove) rec.marker.remove(); } catch (_) {}
+    });
+    glMapState.markers.clear();
+    if (glMapState.homeMarker) {
+      try { glMapState.homeMarker.remove(); } catch (_) {}
+      glMapState.homeMarker = null;
+      glMapState.homeLabelEl = null;
+    }
+    if (glMapState.stopPopup) {
+      try { glMapState.stopPopup.remove(); } catch (_) {}
+      glMapState.stopPopup = null;
+    }
+  }
+
+  function fallbackToSvgMap() {
+    if (glMapState.failed) return;
+    glMapState.failed = true;
+    glMapState.ready = false;
+    glMapState.styleReady = false;
+    if (glMapState.initTimer) {
+      clearTimeout(glMapState.initTimer);
+      glMapState.initTimer = null;
+    }
+    const oldMap = glMapState.map;
+    glMapState.map = null;
+    cleanupGlMarkers();
+    if (oldMap && typeof oldMap.remove === "function") {
+      try { oldMap.remove(); } catch (_) {}
+    }
+    const frame = document.getElementById("map-frame");
+    if (frame) {
+      frame.classList.remove("gl-initializing", "has-gl-map");
+    }
+    const dockEl = document.getElementById("map-dock-overlay");
+    if (dockEl) {
+      dockEl.hidden = true;
+      dockEl.innerHTML = "";
+    }
+    state.lastMapBackdropKey = "";
+    if (typeof renderAll === "function") renderAll();
+  }
+
+  function ensureGlLayersAndSources(map, isDark) {
+    if (!map) return;
+    const emptyFc = { type: "FeatureCollection", features: [] };
+    if (!map.getSource("corridor-routes-unselected")) {
+      map.addSource("corridor-routes-unselected", { type: "geojson", data: emptyFc });
+    }
+    if (!map.getSource("corridor-route-selected")) {
+      map.addSource("corridor-route-selected", { type: "geojson", data: emptyFc });
+    }
+    if (!map.getSource("corridor-selected-stops")) {
+      map.addSource("corridor-selected-stops", { type: "geojson", data: emptyFc });
+    }
+
+    const unselectedOpacity = isDark ? 0.42 : 0.36;
+    const casingColor = isDark ? "#0f172a" : "#ffffff";
+
+    if (!map.getLayer("corridor-routes-unselected-solid")) {
+      map.addLayer({
+        id: "corridor-routes-unselected-solid",
+        type: "line",
+        source: "corridor-routes-unselected",
+        filter: ["!=", ["get", "isDashed"], true],
+        layout: { "line-cap": "round", "line-join": "round" },
+        paint: {
+          "line-color": ["get", "accentHex"],
+          "line-width": 2.6,
+          "line-opacity": unselectedOpacity,
+        },
+      });
+    }
+    if (!map.getLayer("corridor-routes-unselected-dashed")) {
+      map.addLayer({
+        id: "corridor-routes-unselected-dashed",
+        type: "line",
+        source: "corridor-routes-unselected",
+        filter: ["==", ["get", "isDashed"], true],
+        layout: { "line-cap": "round", "line-join": "round" },
+        paint: {
+          "line-color": ["get", "accentHex"],
+          "line-width": 2.6,
+          "line-opacity": unselectedOpacity,
+          "line-dasharray": [2.2, 1.5],
+        },
+      });
+    }
+    if (!map.getLayer("corridor-route-selected-casing")) {
+      map.addLayer({
+        id: "corridor-route-selected-casing",
+        type: "line",
+        source: "corridor-route-selected",
+        layout: { "line-cap": "round", "line-join": "round" },
+        paint: {
+          "line-color": casingColor,
+          "line-width": 7.5,
+          "line-opacity": 0.92,
+        },
+      });
+    }
+    if (!map.getLayer("corridor-route-selected-solid")) {
+      map.addLayer({
+        id: "corridor-route-selected-solid",
+        type: "line",
+        source: "corridor-route-selected",
+        filter: ["!=", ["get", "isDashed"], true],
+        layout: { "line-cap": "round", "line-join": "round" },
+        paint: {
+          "line-color": ["get", "accentHex"],
+          "line-width": 4.4,
+          "line-opacity": 0.98,
+        },
+      });
+    }
+    if (!map.getLayer("corridor-route-selected-dashed")) {
+      map.addLayer({
+        id: "corridor-route-selected-dashed",
+        type: "line",
+        source: "corridor-route-selected",
+        filter: ["==", ["get", "isDashed"], true],
+        layout: { "line-cap": "round", "line-join": "round" },
+        paint: {
+          "line-color": ["get", "accentHex"],
+          "line-width": 4.4,
+          "line-opacity": 0.98,
+          "line-dasharray": [2.2, 1.5],
+        },
+      });
+    }
+    if (!map.getLayer("corridor-selected-stops-circles")) {
+      map.addLayer({
+        id: "corridor-selected-stops-circles",
+        type: "circle",
+        source: "corridor-selected-stops",
+        paint: {
+          "circle-radius": ["interpolate", ["linear"], ["zoom"], 11, 3.8, 15, 6],
+          "circle-color": casingColor,
+          "circle-stroke-color": ["get", "accentHex"],
+          "circle-stroke-width": 2.2,
+        },
+      });
+    }
+  }
+
+  function layoutGlMarkerOffsets() {
+    if (!isGlMapActive() || !glMapState.lastPayload || typeof glMapState.map.project !== "function") return;
+    const map = glMapState.map;
+    const canvas = document.getElementById("live-map-canvas");
+    const width = (canvas && canvas.clientWidth) || 720;
+    const height = (canvas && canvas.clientHeight) || 460;
+
+    const freePins = glMapState.lastPayload.freePins || [];
+    const items = [];
+    for (const p of freePins) {
+      const rec = glMapState.markers.get(p.id);
+      if (!rec) continue;
+      const tgtLng = typeof rec.targetLng === "number" ? rec.targetLng : rec.lng;
+      const tgtLat = typeof rec.targetLat === "number" ? rec.targetLat : rec.lat;
+      if (typeof tgtLng !== "number" || typeof tgtLat !== "number") continue;
+      const pt = map.project([tgtLng, tgtLat]);
+      if (!pt || !Number.isFinite(pt.x) || !Number.isFinite(pt.y)) continue;
+      items.push({ id: p.id, rawX: pt.x, rawY: pt.y, x: pt.x, y: pt.y, w: p.w || 68 });
+    }
+    if (items.length === 0) return;
+
+    const obstacles = [];
+    const homePt = map.project(GL_BAGUIO_HOME);
+    if (homePt && Number.isFinite(homePt.x) && Number.isFinite(homePt.y)) {
+      obstacles.push({
+        minX: homePt.x - 44,
+        maxX: homePt.x + 44,
+        minY: homePt.y - 14,
+        maxY: homePt.y + 34,
+        preferUp: true,
+      });
+    }
+    const dockEl = document.getElementById("map-dock-overlay");
+    if (dockEl && !dockEl.hidden) {
+      obstacles.push({
+        minX: 0,
+        maxX: 280,
+        minY: Math.max(0, height - 105),
+        maxY: height,
+        preferUp: true,
+      });
+    }
+
+    const laid = spreadMapPins(
+      items,
+      32,
+      { minX: 44, maxX: Math.max(120, width - 44), minY: 22, maxY: Math.max(80, height - 24) },
+      obstacles
+    );
+    for (const it of laid) {
+      const rec = glMapState.markers.get(it.id);
+      if (rec && rec.marker && typeof rec.marker.setOffset === "function") {
+        rec.marker.setOffset([
+          Number((it.x - it.rawX).toFixed(1)),
+          Number((it.y - it.rawY).toFixed(1)),
+        ]);
+      }
+    }
+  }
+
+  function renderDockOverlay(dockedBaguioPins, lang) {
+    const dockEl = document.getElementById("map-dock-overlay");
+    if (!dockEl) return;
+    if (!isGlMapActive() || !Array.isArray(dockedBaguioPins) || dockedBaguioPins.length === 0) {
+      dockEl.hidden = true;
+      dockEl.innerHTML = "";
+      return;
+    }
+
+    const sorted = dockedBaguioPins.slice().sort((a, b) => {
+      const ta = typeof a.tier === "number" ? a.tier : 1;
+      const tb = typeof b.tier === "number" ? b.tier : 1;
+      return (ta - tb) || (a.diffMin - b.diffMin) || (a.familyOrder - b.familyOrder) || a.id.localeCompare(b.id);
+    });
+    const hdrText = lang === "tc" ? "碧瑤灣總站候車" : "NEXT FROM BAGUIO";
+    const pillsHtml = sorted.map((p) => {
+      const pillText = p.pillText || (p.etaTag ? `${p.badge} · ${p.etaTag}` : p.badge);
+      return `<button type="button" class="map-dock-pill${p.isSel ? " is-selected" : ""}${p.isUnconfirmed ? " is-unconfirmed" : ""}" data-radar-route="${p.routeKey}" style="--pill-accent:${p.accentHex}">${pillText}</button>`;
+    }).join("");
+
+    dockEl.innerHTML = `<div class="map-dock-hdr"><span class="map-dock-hdr-dot" aria-hidden="true"></span><span>${hdrText}</span></div><div class="map-dock-grid">${pillsHtml}</div>`;
+    dockEl.hidden = false;
+  }
+
+  function syncGlMapData() {
+    if (!isGlMapActive() || !glMapState.lastPayload) return;
+    const { mapRoutes, mapSelRoute, freePins, dockedBaguioPins, lang } = glMapState.lastPayload;
+    const map = glMapState.map;
+
+    if (glMapState.homeLabelEl) {
+      glMapState.homeLabelEl.textContent = lang === "tc" ? "碧瑤灣" : "Baguio Villa";
+    }
+
+    const nextSelKey = mapSelRoute ? mapSelRoute.key : null;
+    if (glMapState.lastSelRouteKey !== nextSelKey && glMapState.stopPopup) {
+      try { glMapState.stopPopup.remove(); } catch (_) {}
+      glMapState.stopPopup = null;
+    }
+    glMapState.lastSelRouteKey = nextSelKey;
+
+    if (glMapState.styleReady) {
+      const gj = buildGlRouteGeoJson(mapRoutes, mapSelRoute, lang);
+      const uSrc = map.getSource("corridor-routes-unselected");
+      const sSrc = map.getSource("corridor-route-selected");
+      const stSrc = map.getSource("corridor-selected-stops");
+      if (uSrc && typeof uSrc.setData === "function") uSrc.setData(gj.unselectedFc);
+      if (sSrc && typeof sSrc.setData === "function") sSrc.setData(gj.selectedFc);
+      if (stSrc && typeof stSrc.setData === "function") stSrc.setData(gj.stopsFc);
+    }
+
+    const reducedMotion = typeof global.matchMedia === "function" && global.matchMedia("(prefers-reduced-motion: reduce)").matches;
+    const activeIds = new Set();
+
+    for (const p of freePins || []) {
+      if (typeof p.lng !== "number" || typeof p.lat !== "number") continue;
+      activeIds.add(p.id);
+      const pillText = p.pillText || (p.etaTag ? `${p.badge} · ${p.etaTag}` : p.badge);
+      const isPulse = p.kind === "just_departed";
+      const isWaiting = p.kind === "waiting";
+      const isSchedEst = p.kind === "scheduled_est";
+
+      let rec = glMapState.markers.get(p.id);
+      const isNew = !rec;
+      if (isNew) {
+        const wrap = document.createElement("div");
+        wrap.className = "ml-bus-marker-wrap";
+        const btn = document.createElement("button");
+        btn.type = "button";
+        btn.className = "ml-bus-pin";
+        wrap.appendChild(btn);
+        rec = {
+          marker: new global.maplibregl.Marker({ element: wrap, anchor: "center" }).setLngLat([p.lng, p.lat]).addTo(map),
+          wrap,
+          el: btn,
+          sig: "",
+          routeKey: p.routeKey,
+          lng: p.lng,
+          lat: p.lat,
+          targetLng: p.lng,
+          targetLat: p.lat,
+          animRaf: null,
+        };
+        btn.addEventListener("click", (ev) => {
+          ev.stopPropagation();
+          state.selectedRouteKey = rec.routeKey;
+          renderAll();
+        });
+        glMapState.markers.set(p.id, rec);
+      }
+
+      rec.routeKey = p.routeKey;
+      rec.targetLng = p.lng;
+      rec.targetLat = p.lat;
+      rec.wrap.style.zIndex = p.isSel ? "20" : isPulse ? "14" : isWaiting ? "6" : "10";
+      rec.el.setAttribute("data-pin-id", p.id);
+      rec.el.setAttribute("data-radar-route", p.routeKey);
+      const pinSig = `${p.kind}|${pillText}|${p.isSel ? 1 : 0}|${p.accentHex}|${p.textColor}`;
+      if (rec.sig !== pinSig) {
+        rec.sig = pinSig;
+        rec.el.className = `ml-bus-pin${isPulse ? " is-pulsing" : ""}${isWaiting ? " is-waiting" : ""}${isSchedEst ? " is-scheduled-est" : ""}${p.isSel ? " is-selected" : ""}`;
+        rec.el.style.setProperty("--pin-accent", p.accentHex);
+        if (isWaiting) {
+          rec.el.style.backgroundColor = "";
+          rec.el.style.color = p.accentHex;
+          rec.el.style.borderColor = p.accentHex;
+        } else {
+          rec.el.style.backgroundColor = p.accentHex;
+          rec.el.style.color = p.textColor;
+          rec.el.style.borderColor = "#ffffff";
+        }
+        rec.el.textContent = pillText;
+        rec.el.setAttribute("aria-label", pillText);
+      }
+
+      if (!isNew) {
+        const dist = Math.hypot(p.lng - rec.lng, p.lat - rec.lat);
+        if (!reducedMotion && dist > 1e-6 && dist < 0.025 && typeof global.requestAnimationFrame === "function") {
+          if (rec.animRaf && typeof global.cancelAnimationFrame === "function") {
+            global.cancelAnimationFrame(rec.animRaf);
+          }
+          const startLng = rec.lng;
+          const startLat = rec.lat;
+          const targetLng = p.lng;
+          const targetLat = p.lat;
+          const startTs = typeof performance !== "undefined" && typeof performance.now === "function" ? performance.now() : Date.now();
+          const step = (nowTs) => {
+            const elapsed = Math.max(0, (nowTs || Date.now()) - startTs);
+            const rawT = Math.min(1, elapsed / 1200);
+            const ease = 1 - Math.pow(1 - rawT, 3);
+            rec.lng = startLng + (targetLng - startLng) * ease;
+            rec.lat = startLat + (targetLat - startLat) * ease;
+            if (glMapState.map && rec.marker && typeof rec.marker.setLngLat === "function") {
+              rec.marker.setLngLat([rec.lng, rec.lat]);
+            }
+            if (rawT < 1) {
+              rec.animRaf = global.requestAnimationFrame(step);
+            } else {
+              rec.animRaf = null;
+            }
+          };
+          rec.animRaf = global.requestAnimationFrame(step);
+        } else {
+          if (rec.animRaf && typeof global.cancelAnimationFrame === "function") {
+            global.cancelAnimationFrame(rec.animRaf);
+            rec.animRaf = null;
+          }
+          rec.lng = p.lng;
+          rec.lat = p.lat;
+          if (typeof rec.marker.setLngLat === "function") rec.marker.setLngLat([p.lng, p.lat]);
+        }
+      }
+    }
+
+    glMapState.markers.forEach((rec, pid) => {
+      if (!activeIds.has(pid)) {
+        if (rec.animRaf && typeof global.cancelAnimationFrame === "function") {
+          global.cancelAnimationFrame(rec.animRaf);
+        }
+        try { if (rec.marker && rec.marker.remove) rec.marker.remove(); } catch (_) {}
+        glMapState.markers.delete(pid);
+      }
+    });
+
+    renderDockOverlay(dockedBaguioPins, lang);
+    layoutGlMarkerOffsets();
+  }
+
+  function ensureGlMap(isDark) {
+    if (glMapState.failed || !global.maplibregl || typeof global.maplibregl.Map !== "function") return false;
+    const frame = document.getElementById("map-frame");
+    const canvas = document.getElementById("live-map-canvas");
+    if (!frame || !canvas) return false;
+
+    const nextTheme = isDark ? "dark" : "light";
+    if (glMapState.map) {
+      if (glMapState.ready && glMapState.styleTheme !== nextTheme) {
+        glMapState.styleTheme = nextTheme;
+        glMapState.styleReady = false;
+        if (glMapState.stopPopup) {
+          try { glMapState.stopPopup.remove(); } catch (_) {}
+          glMapState.stopPopup = null;
+        }
+        glMapState.map.setStyle(OPENFREEMAP_STYLES[nextTheme]);
+      }
+      return glMapState.ready;
+    }
+
+    frame.classList.add("gl-initializing");
+    glMapState.styleTheme = nextTheme;
+    let map;
+    try {
+      map = new global.maplibregl.Map({
+        container: canvas,
+        style: OPENFREEMAP_STYLES[nextTheme],
+        center: [114.152, 22.274],
+        zoom: 12.6,
+        minZoom: 10.5,
+        maxZoom: 18,
+        maxBounds: GL_MAX_BOUNDS,
+        dragRotate: false,
+        pitchWithRotate: false,
+        touchPitch: false,
+        attributionControl: { compact: true },
+      });
+    } catch (_) {
+      fallbackToSvgMap();
+      return false;
+    }
+
+    glMapState.map = map;
+    glMapState.initTimer = setTimeout(() => {
+      if (!glMapState.ready && !glMapState.failed) fallbackToSvgMap();
+    }, 8000);
+
+    map.on("style.load", () => {
+      if (glMapState.failed || glMapState.map !== map) return;
+      if (glMapState.initTimer) {
+        clearTimeout(glMapState.initTimer);
+        glMapState.initTimer = null;
+      }
+      if (!glMapState.ready) {
+        glMapState.ready = true;
+        frame.classList.remove("gl-initializing");
+        frame.classList.add("has-gl-map");
+        if (typeof map.resize === "function") map.resize();
+        fitMapToCorridor(false);
+        if (typeof map.getZoom === "function") {
+          glMapState.baseFitZoom = Number(map.getZoom()) || 12.6;
+        }
+        if (!glMapState.homeMarker) {
+          const wrap = document.createElement("div");
+          wrap.className = "ml-home-beacon";
+          wrap.innerHTML = `<span class="ml-home-dot" aria-hidden="true"></span><span class="ml-home-label"></span>`;
+          glMapState.homeLabelEl = wrap.querySelector(".ml-home-label");
+          glMapState.homeLabelEl.textContent = state.lang === "tc" ? "碧瑤灣" : "Baguio Villa";
+          glMapState.homeMarker = new global.maplibregl.Marker({ element: wrap, anchor: "top", offset: [0, -7] })
+            .setLngLat(GL_BAGUIO_HOME)
+            .addTo(map);
+        }
+      }
+      glMapState.styleReady = true;
+      ensureGlLayersAndSources(map, glMapState.styleTheme === "dark");
+      syncGlMapData();
+      updateGlZoomControls();
+      updateMapSubtitle();
+    });
+
+    map.on("error", () => {
+      if (!glMapState.ready) fallbackToSvgMap();
+    });
+    map.on("movestart", () => { glMapState.isInteracting = true; });
+    map.on("moveend", () => { glMapState.isInteracting = false; });
+    map.on("zoomend", () => {
+      layoutGlMarkerOffsets();
+      updateGlZoomControls();
+    });
+    map.on("mouseenter", "corridor-selected-stops-circles", () => {
+      try { map.getCanvas().style.cursor = "pointer"; } catch (_) {}
+    });
+    map.on("mouseleave", "corridor-selected-stops-circles", () => {
+      try { map.getCanvas().style.cursor = ""; } catch (_) {}
+    });
+    map.on("click", "corridor-selected-stops-circles", (e) => {
+      const feat = e && Array.isArray(e.features) && e.features[0];
+      if (!feat || !feat.geometry || !feat.properties) return;
+      const coords = feat.geometry.coordinates;
+      const seq = feat.properties.seq;
+      const fullName = feat.properties.fullName || feat.properties.shortLabel || "";
+      if (glMapState.stopPopup) {
+        try { glMapState.stopPopup.remove(); } catch (_) {}
+      }
+      if (typeof global.maplibregl.Popup === "function") {
+        glMapState.stopPopup = new global.maplibregl.Popup({
+          closeButton: false,
+          offset: 10,
+          className: "ml-stop-popup",
+        })
+          .setLngLat(coords)
+          .setText(`#${seq} · ${fullName}`)
+          .addTo(map);
+      }
+    });
+
+    return glMapState.ready;
+  }
+
+  global.__initBaguioGlMap = () => {
+    if (!glMapState.map && !glMapState.failed && typeof renderAll === "function") {
+      renderAll();
+    }
+  };
+
   function updateMapSubtitle(movingCount, waitingCount) {
     const t = I18N[state.lang];
     if (typeof movingCount === "number" && typeof waitingCount === "number") {
@@ -6443,10 +7344,18 @@ window.BAGUIO_MAP_ASSETS = {"light":"data:image/webp;base64,UklGRqofAABXRUJQVlA4
       ? t.mapSubOutbound
       : (t.mapSubInbound || t.mapSubCount);
     const base = subFn(m, w);
+    if (isGlMapActive()) {
+      el.textContent = base;
+      return;
+    }
     el.textContent = (Number(state.mapZoom) || 1) > 1.01 ? `${base} · ${t.mapSwipeHint}` : base;
   }
 
   function applyMapZoom() {
+    if (isGlMapActive()) {
+      updateGlZoomControls();
+      return;
+    }
     const frame = document.getElementById("map-frame");
     const svg = document.getElementById("corridor-svg");
     const btnOut = document.getElementById("map-zoom-out");
@@ -6505,11 +7414,7 @@ window.BAGUIO_MAP_ASSETS = {"light":"data:image/webp;base64,UklGRqofAABXRUJQVlA4
   }
 
   function centerMapOnRoute(route, radar, smooth = true) {
-    if ((Number(state.mapZoom) || 1) <= 1.01 || !route) return;
-    const frame = document.getElementById("map-frame");
-    const svg = document.getElementById("corridor-svg");
-    if (!frame || !svg || !svg.clientWidth) return;
-
+    if (!route) return;
     let targetPt = null;
     if (route.direction === "from_baguio") {
       const inKey = getInboundMapRouteKeyFor(route);
@@ -6525,6 +7430,21 @@ window.BAGUIO_MAP_ASSETS = {"light":"data:image/webp;base64,UklGRqofAABXRUJQVlA4
       targetPt = route.stops[0];
     }
     if (!targetPt || typeof targetPt.lat !== "number" || typeof targetPt.lng !== "number") return;
+
+    if (isGlMapActive() && typeof glMapState.map.easeTo === "function") {
+      const curZoom = typeof glMapState.map.getZoom === "function" ? Number(glMapState.map.getZoom()) : 12.6;
+      glMapState.map.easeTo({
+        center: [targetPt.lng, targetPt.lat],
+        zoom: Math.max(curZoom, 14.2),
+        duration: smooth ? 550 : 0,
+      });
+      return;
+    }
+
+    if ((Number(state.mapZoom) || 1) <= 1.01) return;
+    const frame = document.getElementById("map-frame");
+    const svg = document.getElementById("corridor-svg");
+    if (!frame || !svg || !svg.clientWidth) return;
 
     const p = projectHeroCoord(targetPt.lat, targetPt.lng);
     const normX = clamp((p.x - MAP_VIEWBOX.x) / MAP_VIEWBOX.w, 0, 1);
@@ -6721,118 +7641,8 @@ window.BAGUIO_MAP_ASSETS = {"light":"data:image/webp;base64,UklGRqofAABXRUJQVlA4
            document.documentElement.classList.contains("dark") ||
            (window.matchMedia && window.matchMedia("(prefers-color-scheme: dark)").matches));
 
-    const mapAssets = window.BAGUIO_MAP_ASSETS || {};
-    const basemapHref = isDark ? (mapAssets.dark || mapAssets.light || "") : (mapAssets.light || "");
+    const glActive = ensureGlMap(isDark);
     const bagPt = projectHeroCoord(22.2620, 114.1330);
-    const backdropKey = [
-      isDark ? "dark" : "light",
-      basemapHref ? 1 : 0,
-      state.lang,
-      state.direction,
-      mapSelRoute ? mapSelRoute.key : "none",
-      mapRoutes.map((r) => r.key).join(","),
-    ].join("|");
-
-    if (svg && (state.lastMapBackdropKey !== backdropKey || !svg.querySelector("#radar-dock-layer") || !svg.querySelector("#radar-pins-layer"))) {
-      const basemapHtml = basemapHref
-        ? `<image href="${basemapHref}" x="0" y="0" width="880" height="495" preserveAspectRatio="xMidYMid slice" />`
-        : "";
-
-      const defsHtml = `
-      <defs>
-        <filter id="radar-pin-shadow" x="-25%" y="-30%" width="150%" height="170%">
-          <feDropShadow dx="0" dy="2" stdDeviation="2.4" flood-color="#0f172a" flood-opacity="${isDark ? "0.48" : "0.22"}" />
-        </filter>
-      </defs>
-    `;
-
-      const landmarks = [
-        { lat: 22.2620, lng: 114.1330, en: "Baguio Villa", tc: "碧瑤灣", anchor: "middle", dx: -4, dy: 30 },
-        { lat: 22.2825, lng: 114.1276, en: "Kennedy Town", tc: "堅尼地城", anchor: "start", dx: -38, dy: -16 },
-        { lat: 22.2837, lng: 114.1365, en: "HKU", tc: "香港大學", anchor: "middle", dx: 12, dy: -28 },
-        { lat: 22.2822, lng: 114.1585, en: "Central", tc: "中環", anchor: "middle", dx: 0, dy: -16 },
-        { lat: 22.2775, lng: 114.1725, en: "Wan Chai", tc: "灣仔", anchor: "middle", dx: 0, dy: -16 },
-        { lat: 22.2780, lng: 114.1847, en: "Causeway Bay", tc: "銅鑼灣", anchor: "end", dx: 44, dy: -20 },
-      ];
-
-      const unselectedPathsHtml = mapRoutes
-        .filter((r) => !mapSelRoute || r.key !== mapSelRoute.key)
-        .map((r) => {
-          const pts = getRoutePolylinePoints(r).map((pt) => {
-            const p = projectHeroCoord(pt.lat, pt.lng);
-            return `${p.x},${p.y}`;
-          });
-          return `<polyline
-          points="${pts.join(" ")}"
-          fill="none"
-          stroke="${r.accentHex}"
-          stroke-width="2.4"
-          stroke-opacity="${isDark ? 0.34 : 0.28}"
-          stroke-linecap="round"
-          stroke-linejoin="round"
-          ${r.type === "scheduled_hr42" ? 'stroke-dasharray="6 4"' : ""}
-        />`;
-        })
-        .join("");
-
-      let selectedPathHtml = "";
-      if (mapSelRoute) {
-        const selPts = getRoutePolylinePoints(mapSelRoute).map((pt) => {
-          const p = projectHeroCoord(pt.lat, pt.lng);
-          return `${p.x},${p.y}`;
-        }).join(" ");
-        const casingStroke = isDark ? "#0f172a" : "#ffffff";
-        selectedPathHtml = `
-        <polyline points="${selPts}" fill="none" stroke="${casingStroke}" stroke-width="7.2" stroke-opacity="0.92" stroke-linecap="round" stroke-linejoin="round" />
-        <polyline points="${selPts}" fill="none" stroke="${mapSelRoute.accentHex}" stroke-width="4.2" stroke-opacity="0.98" stroke-linecap="round" stroke-linejoin="round" ${mapSelRoute.type === "scheduled_hr42" ? 'stroke-dasharray="6 4"' : ""} />
-      `;
-      }
-
-      let selectedStopsHtml = "";
-      if (mapSelRoute) {
-        selectedStopsHtml = mapSelRoute.stops.map((s) => {
-          const p = projectHeroCoord(s.lat, s.lng);
-          const label = state.lang === "tc" ? s.shortTc : s.shortEn;
-          return `<circle cx="${p.x}" cy="${p.y}" r="4.2" fill="${isDark ? "#0f172a" : "#ffffff"}" stroke="${mapSelRoute.accentHex}" stroke-width="2.2"><title>#${s.seq} ${label}</title></circle>`;
-        }).join("");
-      }
-
-      // Emerald Baguio Villa home beacon so user always anchors where Home is
-      const baguioBeaconHtml = `
-      <g>
-        <circle cx="${bagPt.x}" cy="${bagPt.y}" r="18" fill="#10b981" fill-opacity="0.18" />
-        <circle cx="${bagPt.x}" cy="${bagPt.y}" r="11" fill="#10b981" fill-opacity="0.28" />
-        <circle cx="${bagPt.x}" cy="${bagPt.y}" r="6.5" fill="#059669" stroke="#ffffff" stroke-width="2.5" filter="url(#radar-pin-shadow)" />
-      </g>
-    `;
-
-      const labelFill = isDark ? "#f1f5f9" : "#1e293b";
-      const labelHalo = isDark ? "#0f172a" : "#ffffff";
-      const landmarksHtml = landmarks.map((lm) => {
-        const p = projectHeroCoord(lm.lat, lm.lng);
-        const label = state.lang === "tc" ? lm.tc : lm.en;
-        return `<text x="${p.x + (lm.dx || 0)}" y="${p.y + lm.dy}" text-anchor="${lm.anchor}" fill="${labelFill}" font-size="12.5" font-weight="700" paint-order="stroke" stroke="${labelHalo}" stroke-opacity="0.88" stroke-width="3.6" stroke-linejoin="round">${label}</text>`;
-      }).join("");
-
-      const waterTextFill = isDark ? "#93c5fd" : "#1e4976";
-      const harbourHeader = `<text x="458" y="80" text-anchor="middle" fill="${waterTextFill}" fill-opacity="0.82" font-size="12" font-weight="600" letter-spacing="0.06em">${state.lang === "tc" ? "維多利亞港 · 專線小巴走廊" : "Victoria Harbour · Minibus Corridor"}</text>`;
-
-      state.lastMapBackdropKey = backdropKey;
-      lastPinCoords.clear();
-      svg.innerHTML = `
-      ${defsHtml}
-      <rect x="0" y="0" width="880" height="495" fill="var(--map-water)" />
-      ${basemapHtml}
-      ${harbourHeader}
-      ${unselectedPathsHtml}
-      ${selectedPathHtml}
-      ${baguioBeaconHtml}
-      ${selectedStopsHtml}
-      ${landmarksHtml}
-      <g id="radar-dock-layer"></g>
-      <g id="radar-pins-layer"></g>
-    `;
-    }
 
     // Build all live vehicle & terminus-waiting pins across visible minibus routes
     const rawPins = [];
@@ -6865,6 +7675,8 @@ window.BAGUIO_MAP_ASSETS = {"light":"data:image/webp;base64,UklGRqofAABXRUJQVlA4
             etaTag,
             pillText,
             w,
+            lat: v.lat,
+            lng: v.lng,
             rawX: pt.x,
             rawY: pt.y,
             x: pt.x,
@@ -6901,6 +7713,8 @@ window.BAGUIO_MAP_ASSETS = {"light":"data:image/webp;base64,UklGRqofAABXRUJQVlA4
           etaTag,
           pillText,
           w,
+          lat: s0.lat,
+          lng: s0.lng,
           diffMin: rad.terminusNext.diffMin,
           familyOrder,
           rawX: pt.x,
@@ -6940,6 +7754,8 @@ window.BAGUIO_MAP_ASSETS = {"light":"data:image/webp;base64,UklGRqofAABXRUJQVlA4
           etaTag,
           pillText,
           w,
+          lat: s0.lat,
+          lng: s0.lng,
           tier: getCandidatePriorityTier(dep),
           diffMin: dep.diffMin,
           familyOrder,
@@ -6950,6 +7766,7 @@ window.BAGUIO_MAP_ASSETS = {"light":"data:image/webp;base64,UklGRqofAABXRUJQVlA4
           accentHex: outR.accentHex,
           textColor: outR.accentHex,
           isSel: Boolean(selRoute && outR.key === selRoute.key),
+          isUnconfirmed: isUnconfirmedDock,
         });
       });
     }
@@ -6964,77 +7781,203 @@ window.BAGUIO_MAP_ASSETS = {"light":"data:image/webp;base64,UklGRqofAABXRUJQVlA4
       }
     }
 
-    const dockLayer = svg ? svg.querySelector("#radar-dock-layer") : null;
-    const obstacles = [
-      { minX: 184, maxX: 264, minY: 344, maxY: 414, preferUp: true },
-    ];
-    if (dockedBaguioPins.length > 0) {
-      dockedBaguioPins.sort((a, b) => {
-        const ta = typeof a.tier === "number" ? a.tier : 1;
-        const tb = typeof b.tier === "number" ? b.tier : 1;
-        return (ta - tb) || (a.diffMin - b.diffMin) || (a.familyOrder - b.familyOrder) || a.id.localeCompare(b.id);
-      });
-      const n = dockedBaguioPins.length;
-      const cols = n === 1 ? 1 : (n <= 4 ? 2 : 3);
-      const rows = Math.ceil(n / cols);
-      const cellW = 100;
-      const cellH = 22;
-      const gapX = 8;
-      const gapY = 7;
-      const padX = 8;
-      const padTop = 21;
-      const padBottom = 8;
-      const dockX = 264;
-      const dockW = padX * 2 + cols * cellW + (cols - 1) * gapX;
-      const dockH = padTop + rows * cellH + (rows - 1) * gapY + padBottom;
-      const dockY = rows === 1 ? 335 : 326;
+    glMapState.lastPayload = {
+      mapRoutes,
+      mapSelRoute,
+      freePins,
+      dockedBaguioPins,
+      isDark,
+      lang: state.lang,
+    };
 
-      dockedBaguioPins.forEach((p, dIdx) => {
-        const col = dIdx % cols;
-        const row = Math.floor(dIdx / cols);
-        p.x = Number((dockX + padX + col * (cellW + gapX) + cellW / 2).toFixed(1));
-        p.y = Number((dockY + padTop + row * (cellH + gapY) + cellH / 2).toFixed(1));
-        p.w = cellW;
-        p.docked = true;
-      });
+    if (glActive) {
+      syncGlMapData();
+      applyMapZoom();
+    } else {
+      const mapAssets = window.BAGUIO_MAP_ASSETS || {};
+      const basemapHref = isDark ? (mapAssets.dark || mapAssets.light || "") : (mapAssets.light || "");
+      const backdropKey = [
+        isDark ? "dark" : "light",
+        basemapHref ? 1 : 0,
+        state.lang,
+        state.direction,
+        mapSelRoute ? mapSelRoute.key : "none",
+        mapRoutes.map((r) => r.key).join(","),
+      ].join("|");
 
-      obstacles.push({
-        minX: dockX - 6,
-        maxX: dockX + dockW + 6,
-        minY: dockY - 6,
-        maxY: dockY + dockH + 6,
-        preferUp: true,
-      });
+      if (svg && (state.lastMapBackdropKey !== backdropKey || !svg.querySelector("#radar-dock-layer") || !svg.querySelector("#radar-pins-layer"))) {
+        const basemapHtml = basemapHref
+          ? `<image href="${basemapHref}" x="0" y="0" width="880" height="495" preserveAspectRatio="xMidYMid slice" />`
+          : "";
 
-      if (dockLayer) {
-        const dockSig = `${n}|${cols}|${rows}|${dockY}|${isDark ? 1 : 0}|${state.lang}`;
-        if ((dockLayer.getAttribute("data-sig") || "") !== dockSig) {
-          dockLayer.setAttribute("data-sig", dockSig);
-          const dockFill = isDark ? "rgba(15, 23, 42, 0.86)" : "rgba(255, 255, 255, 0.92)";
-          const dockStroke = isDark ? "rgba(148, 163, 184, 0.28)" : "rgba(100, 116, 139, 0.28)";
-          const hdrFill = isDark ? "#94a3b8" : "#475569";
-          const hdrText = state.lang === "tc" ? "碧瑤灣總站候車" : "NEXT FROM BAGUIO";
-          dockLayer.innerHTML = `
+        const defsHtml = `
+      <defs>
+        <filter id="radar-pin-shadow" x="-25%" y="-30%" width="150%" height="170%">
+          <feDropShadow dx="0" dy="2" stdDeviation="2.4" flood-color="#0f172a" flood-opacity="${isDark ? "0.48" : "0.22"}" />
+        </filter>
+      </defs>
+    `;
+
+        const landmarks = [
+          { lat: 22.2620, lng: 114.1330, en: "Baguio Villa", tc: "碧瑤灣", anchor: "middle", dx: -4, dy: 30 },
+          { lat: 22.2825, lng: 114.1276, en: "Kennedy Town", tc: "堅尼地城", anchor: "start", dx: -38, dy: -16 },
+          { lat: 22.2837, lng: 114.1365, en: "HKU", tc: "香港大學", anchor: "middle", dx: 12, dy: -28 },
+          { lat: 22.2822, lng: 114.1585, en: "Central", tc: "中環", anchor: "middle", dx: 0, dy: -16 },
+          { lat: 22.2775, lng: 114.1725, en: "Wan Chai", tc: "灣仔", anchor: "middle", dx: 0, dy: -16 },
+          { lat: 22.2780, lng: 114.1847, en: "Causeway Bay", tc: "銅鑼灣", anchor: "end", dx: 44, dy: -20 },
+        ];
+
+        const unselectedPathsHtml = mapRoutes
+          .filter((r) => !mapSelRoute || r.key !== mapSelRoute.key)
+          .map((r) => {
+            const pts = getRoutePolylinePoints(r).map((pt) => {
+              const p = projectHeroCoord(pt.lat, pt.lng);
+              return `${p.x},${p.y}`;
+            });
+            return `<polyline
+          points="${pts.join(" ")}"
+          fill="none"
+          stroke="${r.accentHex}"
+          stroke-width="2.4"
+          stroke-opacity="${isDark ? 0.34 : 0.28}"
+          stroke-linecap="round"
+          stroke-linejoin="round"
+          ${r.type === "scheduled_hr42" ? 'stroke-dasharray="6 4"' : ""}
+        />`;
+          })
+          .join("");
+
+        let selectedPathHtml = "";
+        if (mapSelRoute) {
+          const selPts = getRoutePolylinePoints(mapSelRoute).map((pt) => {
+            const p = projectHeroCoord(pt.lat, pt.lng);
+            return `${p.x},${p.y}`;
+          }).join(" ");
+          const casingStroke = isDark ? "#0f172a" : "#ffffff";
+          selectedPathHtml = `
+        <polyline points="${selPts}" fill="none" stroke="${casingStroke}" stroke-width="7.2" stroke-opacity="0.92" stroke-linecap="round" stroke-linejoin="round" />
+        <polyline points="${selPts}" fill="none" stroke="${mapSelRoute.accentHex}" stroke-width="4.2" stroke-opacity="0.98" stroke-linecap="round" stroke-linejoin="round" ${mapSelRoute.type === "scheduled_hr42" ? 'stroke-dasharray="6 4"' : ""} />
+      `;
+        }
+
+        let selectedStopsHtml = "";
+        if (mapSelRoute) {
+          selectedStopsHtml = mapSelRoute.stops.map((s) => {
+            const p = projectHeroCoord(s.lat, s.lng);
+            const label = state.lang === "tc" ? s.shortTc : s.shortEn;
+            return `<circle cx="${p.x}" cy="${p.y}" r="4.2" fill="${isDark ? "#0f172a" : "#ffffff"}" stroke="${mapSelRoute.accentHex}" stroke-width="2.2"><title>#${s.seq} ${label}</title></circle>`;
+          }).join("");
+        }
+
+        // Emerald Baguio Villa home beacon so user always anchors where Home is
+        const baguioBeaconHtml = `
+      <g>
+        <circle cx="${bagPt.x}" cy="${bagPt.y}" r="18" fill="#10b981" fill-opacity="0.18" />
+        <circle cx="${bagPt.x}" cy="${bagPt.y}" r="11" fill="#10b981" fill-opacity="0.28" />
+        <circle cx="${bagPt.x}" cy="${bagPt.y}" r="6.5" fill="#059669" stroke="#ffffff" stroke-width="2.5" filter="url(#radar-pin-shadow)" />
+      </g>
+    `;
+
+        const labelFill = isDark ? "#f1f5f9" : "#1e293b";
+        const labelHalo = isDark ? "#0f172a" : "#ffffff";
+        const landmarksHtml = landmarks.map((lm) => {
+          const p = projectHeroCoord(lm.lat, lm.lng);
+          const label = state.lang === "tc" ? lm.tc : lm.en;
+          return `<text x="${p.x + (lm.dx || 0)}" y="${p.y + lm.dy}" text-anchor="${lm.anchor}" fill="${labelFill}" font-size="12.5" font-weight="700" paint-order="stroke" stroke="${labelHalo}" stroke-opacity="0.88" stroke-width="3.6" stroke-linejoin="round">${label}</text>`;
+        }).join("");
+
+        const waterTextFill = isDark ? "#93c5fd" : "#1e4976";
+        const harbourHeader = `<text x="458" y="80" text-anchor="middle" fill="${waterTextFill}" fill-opacity="0.82" font-size="12" font-weight="600" letter-spacing="0.06em">${state.lang === "tc" ? "維多利亞港 · 專線小巴走廊" : "Victoria Harbour · Minibus Corridor"}</text>`;
+
+        state.lastMapBackdropKey = backdropKey;
+        lastPinCoords.clear();
+        svg.innerHTML = `
+      ${defsHtml}
+      <rect x="0" y="0" width="880" height="495" fill="var(--map-water)" />
+      ${basemapHtml}
+      ${harbourHeader}
+      ${unselectedPathsHtml}
+      ${selectedPathHtml}
+      ${baguioBeaconHtml}
+      ${selectedStopsHtml}
+      ${landmarksHtml}
+      <g id="radar-dock-layer"></g>
+      <g id="radar-pins-layer"></g>
+    `;
+      }
+
+      const dockLayer = svg ? svg.querySelector("#radar-dock-layer") : null;
+      const obstacles = [
+        { minX: 184, maxX: 264, minY: 344, maxY: 414, preferUp: true },
+      ];
+      if (dockedBaguioPins.length > 0) {
+        dockedBaguioPins.sort((a, b) => {
+          const ta = typeof a.tier === "number" ? a.tier : 1;
+          const tb = typeof b.tier === "number" ? b.tier : 1;
+          return (ta - tb) || (a.diffMin - b.diffMin) || (a.familyOrder - b.familyOrder) || a.id.localeCompare(b.id);
+        });
+        const n = dockedBaguioPins.length;
+        const cols = n === 1 ? 1 : (n <= 4 ? 2 : 3);
+        const rows = Math.ceil(n / cols);
+        const cellW = 100;
+        const cellH = 22;
+        const gapX = 8;
+        const gapY = 7;
+        const padX = 8;
+        const padTop = 21;
+        const padBottom = 8;
+        const dockX = 264;
+        const dockW = padX * 2 + cols * cellW + (cols - 1) * gapX;
+        const dockH = padTop + rows * cellH + (rows - 1) * gapY + padBottom;
+        const dockY = rows === 1 ? 335 : 326;
+
+        dockedBaguioPins.forEach((p, dIdx) => {
+          const col = dIdx % cols;
+          const row = Math.floor(dIdx / cols);
+          p.x = Number((dockX + padX + col * (cellW + gapX) + cellW / 2).toFixed(1));
+          p.y = Number((dockY + padTop + row * (cellH + gapY) + cellH / 2).toFixed(1));
+          p.w = cellW;
+          p.docked = true;
+        });
+
+        obstacles.push({
+          minX: dockX - 6,
+          maxX: dockX + dockW + 6,
+          minY: dockY - 6,
+          maxY: dockY + dockH + 6,
+          preferUp: true,
+        });
+
+        if (dockLayer) {
+          const dockSig = `${n}|${cols}|${rows}|${dockY}|${isDark ? 1 : 0}|${state.lang}`;
+          if ((dockLayer.getAttribute("data-sig") || "") !== dockSig) {
+            dockLayer.setAttribute("data-sig", dockSig);
+            const dockFill = isDark ? "rgba(15, 23, 42, 0.86)" : "rgba(255, 255, 255, 0.92)";
+            const dockStroke = isDark ? "rgba(148, 163, 184, 0.28)" : "rgba(100, 116, 139, 0.28)";
+            const hdrFill = isDark ? "#94a3b8" : "#475569";
+            const hdrText = state.lang === "tc" ? "碧瑤灣總站候車" : "NEXT FROM BAGUIO";
+            dockLayer.innerHTML = `
             <line x1="${(bagPt.x + 17.5).toFixed(1)}" y1="${bagPt.y}" x2="${dockX}" y2="${bagPt.y}" stroke="#10b981" stroke-width="1.6" stroke-opacity="0.7" stroke-dasharray="3 2" />
             <circle cx="${dockX}" cy="${bagPt.y}" r="2.8" fill="#10b981" />
             <rect x="${dockX}" y="${dockY}" width="${dockW}" height="${dockH}" rx="10" fill="${dockFill}" stroke="${dockStroke}" stroke-width="1.2" filter="url(#radar-pin-shadow)" />
             <text x="${dockX + 9}" y="${dockY + 13.5}" fill="${hdrFill}" font-size="9.5" font-weight="700" letter-spacing="0.06em">${hdrText}</text>
           `;
+          }
         }
+      } else if (dockLayer && (dockLayer.getAttribute("data-sig") || "") !== "") {
+        dockLayer.setAttribute("data-sig", "");
+        dockLayer.innerHTML = "";
       }
-    } else if (dockLayer && (dockLayer.getAttribute("data-sig") || "") !== "") {
-      dockLayer.setAttribute("data-sig", "");
-      dockLayer.innerHTML = "";
-    }
 
-    const laidFreePins = spreadMapPins(freePins, 34, { minX: 168, maxX: 744, minY: 96, maxY: 346 }, obstacles);
-    const laidPins = [...laidFreePins, ...dockedBaguioPins];
-    const pinsLayer = svg ? svg.querySelector("#radar-pins-layer") : null;
-    if (pinsLayer) {
-      reconcileRadarPinsLayer(pinsLayer, laidPins, isDark);
-    }
+      const laidFreePins = spreadMapPins(freePins, 34, { minX: 168, maxX: 744, minY: 96, maxY: 346 }, obstacles);
+      const laidPins = [...laidFreePins, ...dockedBaguioPins];
+      const pinsLayer = svg ? svg.querySelector("#radar-pins-layer") : null;
+      if (pinsLayer) {
+        reconcileRadarPinsLayer(pinsLayer, laidPins, isDark);
+      }
 
-    applyMapZoom();
+      applyMapZoom();
+    }
 
     // Selected-bus Callout Bar directly beneath Hero Map
     const callout = document.getElementById("map-callout");
@@ -7682,7 +8625,7 @@ window.BAGUIO_MAP_ASSETS = {"light":"data:image/webp;base64,UklGRqofAABXRUJQVlA4
     const mapFrame = document.getElementById("map-frame");
     if (mapFrame) {
       mapFrame.addEventListener("pointerdown", (e) => {
-        if (e.pointerType !== "mouse" || e.button !== 0 || (Number(state.mapZoom) || 1) <= 1.01) return;
+        if (isGlMapActive() || e.pointerType !== "mouse" || e.button !== 0 || (Number(state.mapZoom) || 1) <= 1.01) return;
         mapDrag = {
           pointerId: e.pointerId,
           startX: e.clientX,
@@ -7723,6 +8666,10 @@ window.BAGUIO_MAP_ASSETS = {"light":"data:image/webp;base64,UklGRqofAABXRUJQVlA4
     const zoomOutBtn = document.getElementById("map-zoom-out");
     if (zoomOutBtn) {
       zoomOutBtn.addEventListener("click", () => {
+        if (isGlMapActive() && typeof glMapState.map.zoomOut === "function") {
+          glMapState.map.zoomOut({ duration: 250 });
+          return;
+        }
         state.mapZoomUserSet = true;
         const cur = Number(state.mapZoom) || 1;
         const prevSteps = MAP_ZOOM_STEPS.filter((z) => z < cur - 0.01);
@@ -7734,6 +8681,10 @@ window.BAGUIO_MAP_ASSETS = {"light":"data:image/webp;base64,UklGRqofAABXRUJQVlA4
     const zoomInBtn = document.getElementById("map-zoom-in");
     if (zoomInBtn) {
       zoomInBtn.addEventListener("click", () => {
+        if (isGlMapActive() && typeof glMapState.map.zoomIn === "function") {
+          glMapState.map.zoomIn({ duration: 250 });
+          return;
+        }
         state.mapZoomUserSet = true;
         const cur = Number(state.mapZoom) || 1;
         const nextStep = MAP_ZOOM_STEPS.find((z) => z > cur + 0.01);
@@ -7745,6 +8696,15 @@ window.BAGUIO_MAP_ASSETS = {"light":"data:image/webp;base64,UklGRqofAABXRUJQVlA4
     const zoomToggleBtn = document.getElementById("map-zoom-toggle");
     if (zoomToggleBtn) {
       zoomToggleBtn.addEventListener("click", () => {
+        if (isGlMapActive()) {
+          const z = typeof glMapState.map.getZoom === "function" ? Number(glMapState.map.getZoom()) : glMapState.baseFitZoom;
+          if (z > glMapState.baseFitZoom + 0.35) {
+            fitMapToCorridor(true);
+          } else if (typeof glMapState.map.easeTo === "function") {
+            glMapState.map.easeTo({ center: [114.1345, 22.2715], zoom: 14.2, duration: 450 });
+          }
+          return;
+        }
         state.mapZoomUserSet = true;
         const next = (Number(state.mapZoom) || 1) > 1.01 ? 1 : 1.75;
         setMapZoom(next, next > 1);
@@ -7752,6 +8712,11 @@ window.BAGUIO_MAP_ASSETS = {"light":"data:image/webp;base64,UklGRqofAABXRUJQVlA4
     }
 
     global.addEventListener("resize", () => {
+      if (isGlMapActive()) {
+        if (typeof glMapState.map.resize === "function") glMapState.map.resize();
+        layoutGlMarkerOffsets();
+        return;
+      }
       if (!state.mapZoomUserSet) {
         const next = getDefaultMapZoom();
         if (Math.abs((Number(state.mapZoom) || 1) - next) > 0.01) {
@@ -7761,6 +8726,16 @@ window.BAGUIO_MAP_ASSETS = {"light":"data:image/webp;base64,UklGRqofAABXRUJQVlA4
         }
       }
     });
+
+    const dockOverlay = document.getElementById("map-dock-overlay");
+    if (dockOverlay) {
+      dockOverlay.addEventListener("click", (e) => {
+        const pill = e.target.closest("[data-radar-route]");
+        if (!pill) return;
+        state.selectedRouteKey = pill.getAttribute("data-radar-route");
+        renderAll();
+      });
+    }
 
     document.getElementById("corridor-svg").addEventListener("click", (e) => {
       if (suppressNextMapClick) {
@@ -7935,6 +8910,7 @@ window.BAGUIO_MAP_ASSETS = {"light":"data:image/webp;base64,UklGRqofAABXRUJQVlA4
 
   function glideRadarTick(nowMs) {
     if (typeof document !== "undefined" && document.hidden) return;
+    if (glMapState.isInteracting) return;
     const frame = document.getElementById("map-frame");
     if (frame && frame.classList && frame.classList.contains("is-dragging")) return;
 
