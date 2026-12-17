@@ -5806,6 +5806,7 @@ window.BAGUIO_MAP_ASSETS = {"light":"data:image/webp;base64,UklGRqofAABXRUJQVlA4
 
           // Compute exact destination / target ETA along THIS matched trip chain
           const destStop = s && targetStop && s.seq > targetStop.seq ? endStop : targetStop;
+          const pastTargetStop = Boolean(route.direction === "to_baguio" && targetStop && s && s.seq > targetStop.seq);
           const directDestObs = destStop ? ch.obs.find((o) => o.stop.seq === destStop.seq) : null;
           let etaToEndMs = null;
           let etaToEndMin = null;
@@ -5836,6 +5837,7 @@ window.BAGUIO_MAP_ASSETS = {"light":"data:image/webp;base64,UklGRqofAABXRUJQVlA4
             status,
             justDeparted,
             isEstimated: false,
+            pastTargetStop,
             fromStop: placeFrom,
             toStop: placeTo,
             segmentFraction: Number(placeFrac.toFixed(3)),
@@ -7070,7 +7072,7 @@ window.BAGUIO_MAP_ASSETS = {"light":"data:image/webp;base64,UklGRqofAABXRUJQVlA4
     const endOff = stops.length > 0 && typeof stops[stops.length - 1].offsetMin === "number"
       ? stops[stops.length - 1].offsetMin
       : (startOff + (route.durationMin || 20));
-    for (const off of [startOff, endOff]) {
+    for (const off of [startOff, endOff, endOff + 10]) {
       const sched = computeRouteSchedule(route, off, refMs, Boolean(isPublicHoliday));
       if (sched.inServiceNow) return true;
       if (sched.nextService && sched.nextService.dayDelta === 0 && sched.nextService.diffMin <= 30) return true;
@@ -7090,6 +7092,145 @@ window.BAGUIO_MAP_ASSETS = {"light":"data:image/webp;base64,UklGRqofAABXRUJQVlA4
       out[seqKey] = routeCache[seqKey];
     }
     return out;
+  }
+
+  function reconcileVehicleContinuity(route, liveFresh, prevRecs, nowMs) {
+    const refMs = typeof nowMs === "number" ? nowMs : Date.now();
+    const prevArr = Array.isArray(prevRecs) ? prevRecs : [];
+    const curArr = Array.isArray(liveFresh) ? liveFresh : [];
+    const stops = Array.isArray(route && route.stops) ? route.stops : [];
+
+    // Build all candidate 1-to-1 match pairs so a trailing bus never swallows a dropped lead bus
+    const pairs = [];
+    for (let pIdx = 0; pIdx < prevArr.length; pIdx++) {
+      const rec = prevArr[pIdx];
+      const pv = rec && rec.vehicle;
+      if (!pv) continue;
+      for (let cIdx = 0; cIdx < curArr.length; cIdx++) {
+        const cv = curArr[cIdx];
+        if (!cv) continue;
+        const departDiff =
+          typeof pv.estDepartMs === "number" && typeof cv.estDepartMs === "number"
+            ? Math.abs(cv.estDepartMs - pv.estDepartMs)
+            : Infinity;
+        const progDelta =
+          typeof cv.routeProgress === "number" && typeof pv.routeProgress === "number"
+            ? cv.routeProgress - pv.routeProgress
+            : Infinity;
+        const eligible =
+          (departDiff <= 240000 && progDelta >= -0.10 && progDelta <= 0.30) ||
+          (!Number.isFinite(departDiff) && progDelta >= -0.08 && progDelta <= 0.22);
+        if (!eligible) continue;
+        const cost = (Number.isFinite(departDiff) ? departDiff / 60000 : 10) + Math.abs(progDelta) * 20;
+        pairs.push({ pIdx, cIdx, cost });
+      }
+    }
+    pairs.sort((a, b) => a.cost - b.cost);
+
+    const usedPrev = new Set();
+    const usedCur = new Set();
+    for (const pair of pairs) {
+      if (usedPrev.has(pair.pIdx) || usedCur.has(pair.cIdx)) continue;
+      usedPrev.add(pair.pIdx);
+      usedCur.add(pair.cIdx);
+    }
+
+    const nextRecs = curArr
+      .filter((v) => v && v.routeProgress < 0.95 && (typeof v.etaToEndMin !== "number" || v.etaToEndMin >= 2))
+      .map((v) => ({ vehicle: v, seenAtMs: refMs }));
+
+    const coasted = [];
+    const endStop = stops[stops.length - 1];
+    const targetStop = getRouteTargetStop(route) || endStop;
+
+    for (let pIdx = 0; pIdx < prevArr.length; pIdx++) {
+      if (usedPrev.has(pIdx)) continue;
+      const prev = prevArr[pIdx];
+      const pv = prev && prev.vehicle;
+      if (!pv || typeof prev.seenAtMs !== "number") continue;
+
+      const ageMs = refMs - prev.seenAtMs;
+      const maxCoastMs = pv.routeProgress >= 0.55
+        ? Math.min(300000, Math.max(90000, ((typeof pv.etaToEndMin === "number" ? pv.etaToEndMin : 2) - 0.5) * 60000))
+        : 75000;
+      if (ageMs < 0 || ageMs > maxCoastMs) continue;
+
+      const elapsedMin = ageMs / 60000;
+      const remEnd = typeof pv.etaToEndMs === "number"
+        ? Math.round((pv.etaToEndMs - refMs) / 60000)
+        : (typeof pv.etaToEndMin === "number" ? Math.round(pv.etaToEndMin - elapsedMin) : null);
+      if (remEnd !== null && remEnd < 1) continue;
+
+      const destStop = pv.pastTargetStop ? endStop : targetStop;
+      let startOff = 0;
+      if (pv.fromStop && pv.toStop && pv.fromStop.seq < pv.toStop.seq) {
+        const segFracPrev = clamp(typeof pv.segmentFraction === "number" ? pv.segmentFraction : 0.5, 0, 1);
+        startOff = pv.fromStop.offsetMin + segFracPrev * (pv.toStop.offsetMin - pv.fromStop.offsetMin);
+      } else if (pv.toStop && typeof pv.toStop.offsetMin === "number") {
+        startOff = pv.toStop.offsetMin;
+      } else if (stops[0] && typeof stops[0].offsetMin === "number") {
+        startOff = stops[0].offsetMin;
+      }
+
+      const curOff = startOff + elapsedMin;
+      if (destStop && typeof destStop.offsetMin === "number" && curOff >= destStop.offsetMin) continue;
+
+      let coastFrom = pv.fromStop;
+      let coastTo = pv.toStop;
+      let coastFrac = typeof pv.segmentFraction === "number" ? pv.segmentFraction : 0.5;
+      let coastLat = pv.lat;
+      let coastLng = pv.lng;
+      let coastProgress = pv.routeProgress;
+      let etaToNextMin = typeof pv.etaToNextMin === "number" ? Math.max(0, Math.round(pv.etaToNextMin - elapsedMin)) : pv.etaToNextMin;
+      let etaToNextMs = typeof etaToNextMin === "number" ? Math.round(refMs + etaToNextMin * 60000) : undefined;
+
+      if (stops.length >= 2 && destStop) {
+        const minOff = stops[0].offsetMin;
+        const clampedOff = clamp(curOff, minOff, Math.max(minOff, destStop.offsetMin - 0.05));
+        let a = stops[0];
+        let b = stops[1];
+        for (let k = 0; k < stops.length - 1; k++) {
+          const stA = stops[k];
+          const stB = stops[k + 1];
+          if (stA.seq >= destStop.seq) break;
+          a = stA;
+          b = stB;
+          if (clampedOff <= stB.offsetMin) break;
+        }
+        const span = Math.max(0.5, b.offsetMin - a.offsetMin);
+        const segFrac = clamp((clampedOff - a.offsetMin) / span, 0.05, 0.95);
+        const interp = interpolateAlongStops(route, a.seq, b.seq, segFrac);
+        coastFrom = a;
+        coastTo = b;
+        coastFrac = Number(segFrac.toFixed(3));
+        coastLat = interp.lat;
+        coastLng = interp.lng;
+        coastProgress = interp.routeProgress;
+        etaToNextMin = Math.max(0, Math.round(b.offsetMin - curOff));
+        etaToNextMs = Math.round(refMs + Math.max(0, b.offsetMin - curOff) * 60000);
+      }
+
+      if (coastProgress < 0.98) {
+        coasted.push({
+          ...pv,
+          coasting: true,
+          etaFromDirectGps: false,
+          fromStop: coastFrom,
+          toStop: coastTo,
+          segmentFraction: coastFrac,
+          etaToNextMin,
+          etaToNextMs,
+          etaToEndMin: remEnd,
+          etaToEndMs: typeof pv.etaToEndMs === "number" ? pv.etaToEndMs : (remEnd !== null ? Math.round(refMs + remEnd * 60000) : null),
+          lat: coastLat,
+          lng: coastLng,
+          routeProgress: coastProgress,
+        });
+        nextRecs.push(prev);
+      }
+    }
+
+    return { coasted, nextRecs };
   }
 
   function selectPollPlan(opts) {
@@ -7234,6 +7375,7 @@ window.BAGUIO_MAP_ASSETS = {"light":"data:image/webp;base64,UklGRqofAABXRUJQVlA4
     buildGlRouteGeoJson,
     isRouteNearServiceHours,
     pruneStaleStopEtaMap,
+    reconcileVehicleContinuity,
     selectPollPlan,
   };
 
@@ -7748,94 +7890,16 @@ window.BAGUIO_MAP_ASSETS = {"light":"data:image/webp;base64,UklGRqofAABXRUJQVlA4
     const routeTs = state.routeDataTimestamp[route.key];
     const cacheStillRecent = typeof routeTs !== "number" || nowMs - routeTs <= 135000;
     const prevRecs = Array.isArray(state.vehicleContinuity[route.key]) ? state.vehicleContinuity[route.key] : [];
-    const nextRecs = liveFresh
-      .filter((v) => v.routeProgress < 0.86 && (typeof v.etaToEndMin !== "number" || v.etaToEndMin >= 2))
-      .map((v) => ({ vehicle: v, seenAtMs: nowMs }));
 
     const merged = rad.vehicles.slice();
     if (cacheStillRecent) {
-      for (const prev of prevRecs) {
-        if (nowMs - prev.seenAtMs > 55000) continue;
-        const pv = prev.vehicle;
-        const matched = liveFresh.some((cv) =>
-          (typeof pv.estDepartMs === "number" && typeof cv.estDepartMs === "number" && Math.abs(cv.estDepartMs - pv.estDepartMs) <= 240000) ||
-          Math.abs(cv.routeProgress - pv.routeProgress) <= 0.18
-        );
-        if (matched) continue;
-
-        const elapsedMin = Math.max(0, (nowMs - prev.seenAtMs) / 60000);
-        const remEnd = typeof pv.etaToEndMin === "number" ? Math.round(pv.etaToEndMin - elapsedMin) : null;
-        if (remEnd !== null && remEnd < 1) continue;
-
-        let coastFrom = pv.fromStop;
-        let coastTo = pv.toStop;
-        let coastLat = pv.lat;
-        let coastLng = pv.lng;
-        let coastProgress = pv.routeProgress;
-        if (coastFrom && coastTo && coastFrom.seq < coastTo.seq) {
-          const span = Math.max(0.5, coastTo.offsetMin - coastFrom.offsetMin);
-          const baseFrac = typeof pv.segmentFraction === "number" ? pv.segmentFraction : 0.5;
-          const nextFrac = clamp(baseFrac + elapsedMin / span, 0.08, 0.94);
-          const interp = interpolateAlongStops(route, coastFrom.seq, coastTo.seq, nextFrac);
-          coastLat = interp.lat;
-          coastLng = interp.lng;
-          coastProgress = interp.routeProgress;
-        }
-        if (coastProgress < 0.95) {
-          const remNext = typeof pv.etaToNextMin === "number" ? Math.max(0, Math.round(pv.etaToNextMin - elapsedMin)) : pv.etaToNextMin;
-          merged.push({
-            ...pv,
-            coasting: true,
-            etaFromDirectGps: false,
-            etaToNextMin: remNext,
-            etaToNextMs: typeof pv.etaToNextMs === "number" ? pv.etaToNextMs : (typeof remNext === "number" ? nowMs + remNext * 60000 : undefined),
-            etaToEndMin: remEnd,
-            etaToEndMs: typeof pv.etaToEndMs === "number" ? pv.etaToEndMs : (typeof remEnd === "number" ? nowMs + remEnd * 60000 : null),
-            lat: coastLat,
-            lng: coastLng,
-            routeProgress: coastProgress,
-          });
-          nextRecs.push(prev);
-        }
-      }
-    }
-    state.vehicleContinuity[route.key] = nextRecs;
-
-    const br = state.terminusBridge[route.key];
-    if (br && nowMs >= br.startedMs && nowMs <= br.expiresMs && !merged.some((v) => v.routeProgress < 0.28)) {
-      const s0 = route.stops && route.stops[0];
-      const s1 = route.stops && route.stops[1];
-      if (s0 && s1) {
-        const spanMin = Math.max(1, s1.offsetMin - s0.offsetMin);
-        const elapsedMin = Math.max(0, (nowMs - br.startedMs) / 60000);
-        const frac = clamp(0.06 + elapsedMin / spanMin, 0.06, 0.45);
-        const interp = interpolateAlongStops(route, s0.seq, s1.seq, frac);
-        const targetStop = getRouteTargetStop(route) || route.stops[route.stops.length - 1];
-        const etaNext = Math.max(1, Math.round(spanMin * (1 - frac)));
-        const etaEnd = targetStop ? Math.max(etaNext, Math.round(targetStop.offsetMin - s0.offsetMin - elapsedMin)) : etaNext;
-        merged.push({
-          id: `${route.key}_v_${s1.seq}`,
-          routeKey: route.key,
-          status: "just_departed",
-          justDeparted: true,
-          coasting: true,
-          isEstimated: false,
-          fromStop: s0,
-          toStop: s1,
-          segmentFraction: Number(frac.toFixed(3)),
-          etaToNextMin: etaNext,
-          etaToNextMs: nowMs + etaNext * 60000,
-          etaToEndMin: etaEnd,
-          etaToEndMs: nowMs + etaEnd * 60000,
-          lat: interp.lat,
-          lng: interp.lng,
-          routeProgress: interp.routeProgress,
-          estDepartMs: br.departMs,
-          estDepartHm: getHktParts(br.departMs).hmStr,
-        });
-      }
-    } else if (br && (nowMs > br.expiresMs || merged.some((v) => !v.coasting && v.routeProgress < 0.28))) {
-      delete state.terminusBridge[route.key];
+      const recRes = reconcileVehicleContinuity(route, liveFresh, prevRecs, nowMs);
+      for (const cv of recRes.coasted) merged.push(cv);
+      state.vehicleContinuity[route.key] = recRes.nextRecs;
+    } else {
+      state.vehicleContinuity[route.key] = liveFresh
+        .filter((v) => v && v.routeProgress < 0.95 && (typeof v.etaToEndMin !== "number" || v.etaToEndMin >= 2))
+        .map((v) => ({ vehicle: v, seenAtMs: nowMs }));
     }
 
     merged.sort((a, b) => b.routeProgress - a.routeProgress);
@@ -8179,18 +8243,6 @@ window.BAGUIO_MAP_ASSETS = {"light":"data:image/webp;base64,UklGRqofAABXRUJQVlA4
       const cleanCache = pruneStaleStopEtaMap(state.stopEtaCache[r.key] || {}, state.stopEtaUpdatedAt[r.key] || {}, nowMs, 120000);
       const curRadar = inferRouteVehicles(r, cleanCache, nowMs, state.isPublicHoliday, state.departureLogs);
       const prevSnap = state.prevSnapshots[r.key];
-      if (prevSnap && typeof prevSnap.terminusScheduledMs === "number") {
-        const prevSched = prevSnap.terminusScheduledMs;
-        const nextSched = curRadar.terminusNext ? curRadar.terminusNext.scheduledMs : null;
-        const nearSched = Math.abs(nowMs - prevSched) <= 90000;
-        const jumped = nextSched === null || nextSched - prevSched >= 300000;
-        const hasOriginVeh = curRadar.vehicles.some((v) => v.routeProgress < 0.25);
-        if (nearSched && jumped && !hasOriginVeh && r.stops && r.stops.length >= 2) {
-          state.terminusBridge[r.key] = { startedMs: nowMs, expiresMs: nowMs + 45000, departMs: prevSched };
-        } else if (hasOriginVeh) {
-          delete state.terminusBridge[r.key];
-        }
-      }
 
       const res = detectDepartureEvents(r, prevSnap, curRadar, nowMs, state.departureLogs, state.isPublicHoliday);
       state.prevSnapshots[r.key] = res.nextSnapshot;
@@ -9671,9 +9723,11 @@ window.BAGUIO_MAP_ASSETS = {"light":"data:image/webp;base64,UklGRqofAABXRUJQVlA4
       if (rad.vehicles.length > 0) {
         rad.vehicles.forEach((v, vIdx) => {
           const pt = projectHeroCoord(v.lat, v.lng);
-          const etaTag = v.etaToEndMin !== null
-            ? (v.etaToEndMin <= 0 ? (state.lang === "tc" ? "即將" : "Due") : `${v.etaToEndMin}m`)
-            : "";
+          const etaTag = v.pastTargetStop
+            ? (state.lang === "tc" ? "下碧瑤" : "Lower")
+            : v.etaToEndMin !== null
+              ? (v.etaToEndMin <= 0 ? (state.lang === "tc" ? "即將" : "Due") : `${v.etaToEndMin}m`)
+              : "";
           const sep = r.direction === "from_baguio" ? " → " : " · ";
           const pillText = etaTag ? `${r.badgeText}${sep}${etaTag}` : r.badgeText;
           const w = Math.max(48, pillText.length * 7.8 + 15);
